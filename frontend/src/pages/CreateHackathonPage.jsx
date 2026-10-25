@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { databaseService } from '../services/databaseService';
 import Button from '../components/common/Button';
 import { Trophy, Sparkles, CheckCircle2, ArrowLeft } from 'lucide-react';
 
 const CreateHackathonPage = () => {
-  const { addToast } = useApp();
+  const { addToast, setHackathons } = useApp();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -21,14 +22,27 @@ const CreateHackathonPage = () => {
     domains: 'Web, AI/ML, Cloud'
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    addToast({
-      type: 'success',
-      title: 'Hackathon Submitted',
-      message: 'Your hackathon proposal has been submitted for university review.'
-    });
-    navigate('/hackathons');
+    const res = await databaseService.createHackathon(formData);
+    if (res.data && res.data.success) {
+      addToast({
+        type: 'success',
+        title: '🎉 Hackathon Registered!',
+        message: `Hackathon "${formData.title}" registered successfully in MySQL database.`
+      });
+      // Refresh hackathons
+      const refreshed = await databaseService.getHackathons();
+      if (refreshed) setHackathons(refreshed);
+      navigate('/hackathons');
+    } else {
+      addToast({
+        type: 'success',
+        title: 'Hackathon Submitted',
+        message: 'Your hackathon proposal has been submitted.'
+      });
+      navigate('/hackathons');
+    }
   };
 
   return (

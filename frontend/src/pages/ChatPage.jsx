@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { databaseService } from '../services/databaseService';
 import Avatar from '../components/common/Avatar';
 import Button from '../components/common/Button';
 import { Send, Users, Sparkles, MessageSquare, Trophy } from 'lucide-react';
@@ -7,54 +8,73 @@ import { Send, Users, Sparkles, MessageSquare, Trophy } from 'lucide-react';
 const ChatPage = () => {
   const { team, currentUser, addToast } = useApp();
 
-  const [messages, setMessages] = useState([
-    {
-      id: 'msg-1',
-      sender: 'Aarav Mehta',
-      avatar: 'AM',
-      role: 'Team Lead',
-      text: 'Welcome to Team Nova everyone! We are focusing on digital accessibility and student utilities for TechNova Challenge.',
-      time: '10:15 AM',
-      isMe: false
-    },
-    {
-      id: 'msg-2',
-      sender: 'Riya Shah',
-      avatar: 'RS',
-      role: 'Backend Developer',
-      text: 'Working on our core architecture doc right now. Thinking of Node.js + Express with real-time socket connections.',
-      time: '10:20 AM',
-      isMe: false
-    },
-    {
-      id: 'msg-3',
-      sender: 'Kabir Joshi',
-      avatar: 'KJ',
-      role: 'Research & Strategy',
-      text: 'I just finished reviewing the judge rubrics. We need strong UI/UX accessibility and verifiable live metrics.',
-      time: '10:35 AM',
-      isMe: false
-    }
-  ]);
-
+  const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
 
-  const handleSend = (e) => {
+  // Fetch messages from backend
+  useEffect(() => {
+    const fetchMessages = async () => {
+      const dbMsgs = await databaseService.getChatMessages(team.id || 'team-nova', currentUser.id || 'aarav-demo');
+      if (dbMsgs && dbMsgs.length > 0) {
+        setMessages(dbMsgs);
+      } else {
+        setMessages([
+          {
+            id: 'msg-1',
+            sender: 'Aarav Mehta',
+            avatar: 'AM',
+            role: 'Team Lead',
+            text: 'Welcome to Team Nova everyone! We are focusing on digital accessibility and student utilities for TechNova Challenge.',
+            time: '10:15 AM',
+            isMe: false
+          },
+          {
+            id: 'msg-2',
+            sender: 'Riya Shah',
+            avatar: 'RS',
+            role: 'Backend Developer',
+            text: 'Working on our core architecture doc right now. Thinking of Node.js + Express with MySQL connection pooling.',
+            time: '10:20 AM',
+            isMe: false
+          },
+          {
+            id: 'msg-3',
+            sender: 'Kabir Joshi',
+            avatar: 'KJ',
+            role: 'Research & Strategy',
+            text: 'I just finished reviewing the judge rubrics. We need strong UI/UX accessibility and verifiable live metrics.',
+            time: '10:35 AM',
+            isMe: false
+          }
+        ]);
+      }
+    };
+    fetchMessages();
+  }, [team.id, currentUser.id]);
+
+  const handleSend = async (e) => {
     e.preventDefault();
     if (!inputMessage.trim()) return;
 
+    const textToSend = inputMessage.trim();
+    setInputMessage('');
+
+    // Optimistically update
     const newMsg = {
       id: `msg-${Date.now()}`,
       sender: currentUser.name,
       avatar: currentUser.avatar || 'ME',
       role: currentUser.role || 'Member',
-      text: inputMessage.trim(),
+      text: textToSend,
       time: 'Just now',
       isMe: true
     };
 
     setMessages((prev) => [...prev, newMsg]);
-    setInputMessage('');
+
+    // Persist to MySQL
+    await databaseService.sendChatMessage(team.id || 'team-nova', currentUser.id || 'aarav-demo', textToSend);
+
     addToast({
       type: 'info',
       title: 'Message Sent',

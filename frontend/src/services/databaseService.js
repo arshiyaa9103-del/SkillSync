@@ -1,19 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { api } from './api';
 import { initialTeam, initialHackathons, initialCurrentUser } from '../data/mockData';
-
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
-  supabaseAnonKey &&
-  supabaseUrl.startsWith('http') &&
-  !supabaseUrl.includes('your_supabase_project_url')
-);
-
-export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
-  : null;
 
 // Local persistent keys for fallback demo mode
 const STORAGE_KEYS = {
@@ -24,8 +10,8 @@ const STORAGE_KEYS = {
 
 // Seed initial data if not already present in localStorage
 const initializeLocalStorage = () => {
+  if (typeof window === 'undefined') return;
   if (!localStorage.getItem(STORAGE_KEYS.TEAMS)) {
-    // Seed Team Nova
     const defaultTeams = [
       {
         id: initialTeam.id,
@@ -69,29 +55,22 @@ const initializeLocalStorage = () => {
 initializeLocalStorage();
 
 // ==========================================
-// TEAMS API
+// DATABASE SERVICE (MySQL + Express Backend)
 // ==========================================
 
 export const databaseService = {
   // Fetch all teams
   async getTeams() {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase
-          .from('teams')
-          .select('*, profiles:leader_id(full_name), hackathons:hackathon_id(name)');
-        if (!error && data && data.length > 0) {
-          return { data, error: null };
-        }
-      } catch (err) {
-        console.warn('Supabase fetch failed, falling back to local storage:', err);
-      }
+    // 1. Try real MySQL backend
+    const res = await api.get('/teams');
+    if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+      return { data: res.data, error: null };
     }
 
+    // 2. Fallback to localStorage
     const localTeams = JSON.parse(localStorage.getItem(STORAGE_KEYS.TEAMS) || '[]');
     const localMembers = JSON.parse(localStorage.getItem(STORAGE_KEYS.MEMBERS) || '[]');
 
-    // Enrich with member count
     const enriched = localTeams.map((team) => {
       const members = localMembers.filter((m) => m.team_id === team.id);
       return {
@@ -106,21 +85,13 @@ export const databaseService = {
 
   // Fetch team by ID
   async getTeamById(teamId) {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase
-          .from('teams')
-          .select('*, profiles:leader_id(full_name), team_members(*)')
-          .eq('id', teamId)
-          .single();
-        if (!error && data) {
-          return { data, error: null };
-        }
-      } catch (err) {
-        console.warn('Supabase getTeamById failed, falling back to local storage:', err);
-      }
+    // 1. Try real MySQL backend
+    const res = await api.get(`/teams/${teamId}`);
+    if (res.data && res.data.id) {
+      return { data: res.data, error: null };
     }
 
+    // 2. Fallback to localStorage
     const localTeams = JSON.parse(localStorage.getItem(STORAGE_KEYS.TEAMS) || '[]');
     const localMembers = JSON.parse(localStorage.getItem(STORAGE_KEYS.MEMBERS) || '[]');
 
@@ -142,6 +113,13 @@ export const databaseService = {
 
   // Create a new team and persist to DB
   async createTeam(teamPayload) {
+    // 1. Try real MySQL backend
+    const res = await api.post('/teams', teamPayload);
+    if (res.data && res.data.success && res.data.team) {
+      return { data: res.data.team, error: null };
+    }
+
+    // 2. Fallback to local storage
     const {
       name,
       description,
@@ -192,41 +170,6 @@ export const databaseService = {
       joined_at: now
     };
 
-    // If Supabase is active, try writing to cloud first
-    if (isSupabaseConfigured) {
-      try {
-        const { error: teamError } = await supabase.from('teams').insert([
-          {
-            id: newTeamRecord.id,
-            name: newTeamRecord.name,
-            description: newTeamRecord.description,
-            hackathon_id: newTeamRecord.hackathon_id,
-            leader_id: newTeamRecord.leader_id,
-            min_team_size: newTeamRecord.min_team_size,
-            max_team_size: newTeamRecord.max_team_size,
-            required_roles: newTeamRecord.required_roles,
-            required_skills: newTeamRecord.required_skills,
-            status: newTeamRecord.status
-          }
-        ]);
-
-        if (!teamError) {
-          await supabase.from('team_members').insert([
-            {
-              id: newMemberRecord.id,
-              team_id: newMemberRecord.team_id,
-              user_id: newMemberRecord.user_id,
-              role: newMemberRecord.role,
-              status: 'Active'
-            }
-          ]);
-        }
-      } catch (err) {
-        console.warn('Supabase insert failed, keeping in local storage:', err);
-      }
-    }
-
-    // Always keep updated in local storage for instant sync & offline resilience
     const localTeams = JSON.parse(localStorage.getItem(STORAGE_KEYS.TEAMS) || '[]');
     const localMembers = JSON.parse(localStorage.getItem(STORAGE_KEYS.MEMBERS) || '[]');
 
@@ -244,7 +187,15 @@ export const databaseService = {
   },
 
   // Save / Bookmark a hackathon
-  saveHackathon(hackathonId) {
+  async saveHackathon(hackathonId, stuId = 'aarav-demo') {
+    // 1. Try real MySQL backend
+    const res = await api.post(`/hackathons/${hackathonId}/save`, { stuId });
+    if (res.data && res.data.saved) {
+      localStorage.setItem(STORAGE_KEYS.SAVED_HACKATHONS, JSON.stringify(res.data.saved));
+      return { isSaved: res.data.isSaved, saved: res.data.saved };
+    }
+
+    // 2. Fallback
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SAVED_HACKATHONS) || '[]');
     if (!saved.includes(hackathonId)) {
       const updated = [...saved, hackathonId];
@@ -257,7 +208,71 @@ export const databaseService = {
     }
   },
 
-  getSavedHackathonIds() {
+  async getSavedHackathonIds(stuId = 'aarav-demo') {
+    const res = await api.get('/hackathons/saved', { stuId });
+    if (res.data && Array.isArray(res.data)) {
+      return res.data;
+    }
     return JSON.parse(localStorage.getItem(STORAGE_KEYS.SAVED_HACKATHONS) || '[]');
+  },
+
+  // Hackathons
+  async getHackathons(filters = {}) {
+    const res = await api.get('/hackathons', filters);
+    if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+      return res.data;
+    }
+    return initialHackathons;
+  },
+
+  async getHackathonById(id) {
+    const res = await api.get(`/hackathons/${id}`);
+    if (res.data && res.data.id) {
+      return res.data;
+    }
+    return initialHackathons.find((h) => h.id === id) || null;
+  },
+
+  async createHackathon(payload) {
+    return await api.post('/hackathons', payload);
+  },
+
+  // Students & Candidates
+  async getStudents(filters = {}) {
+    const res = await api.get('/students', filters);
+    if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+      return res.data;
+    }
+    return null;
+  },
+
+  // Invitations
+  async getInvitations(stuId = 'aarav-demo') {
+    const res = await api.get('/teams/invitations', { stuId });
+    if (res.data && res.data.received) {
+      return res.data;
+    }
+    return null;
+  },
+
+  async sendInvitation(teamId, candidateId, role, note) {
+    return await api.post(`/teams/${teamId}/invite`, { candidateId, role, customNote: note });
+  },
+
+  async respondInvitation(teamId, stuId, action) {
+    return await api.post(`/teams/${teamId}/members/${stuId}/respond`, { action });
+  },
+
+  // Team Chat
+  async getChatMessages(teamId, currentUserId) {
+    const res = await api.get(`/chat/${teamId}`, { currentUserId });
+    if (res.data && Array.isArray(res.data)) {
+      return res.data;
+    }
+    return null;
+  },
+
+  async sendChatMessage(teamId, senderId, text) {
+    return await api.post(`/chat/${teamId}`, { senderId, text });
   }
 };

@@ -1,4 +1,5 @@
 import { initialCurrentUser } from '../data/mockData';
+import { api } from './api';
 
 const AUTH_STORAGE_KEY = 'skillsync_auth';
 const REGISTERED_USERS_KEY = 'skillsync_registered_users_v2';
@@ -39,6 +40,19 @@ export const authService = {
 
   // Perform login
   async login(email, password) {
+    // 1. Try real backend API
+    const res = await api.post('/auth/login', { email, password });
+    if (res.data && res.data.success && res.data.user) {
+      const authData = {
+        isAuthenticated: true,
+        userId: res.data.user.id,
+        email: res.data.user.email,
+        user: res.data.user
+      };
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
+      return { user: res.data.user, error: null };
+    }
+
     const cleanEmail = (email || '').trim().toUpperCase();
     const cleanPass = (password || '').trim();
 
@@ -142,8 +156,22 @@ export const authService = {
       return { user: null, error: 'You must agree to the SkillSync terms and privacy policy.' };
     }
 
-    // Check if email already exists
-    const registered = JSON.parse(localStorage.getItem(REGISTERED_USERS_KEY) || '[]');
+    // 1. Try real backend API
+    const res = await api.post('/auth/signup', formData);
+    if (res.data && res.data.success && res.data.user) {
+      const authData = {
+        isAuthenticated: true,
+        userId: res.data.user.id,
+        email: res.data.user.email,
+        user: res.data.user
+      };
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
+      return { user: res.data.user, error: null };
+    } else if (res.error && !res.error.includes('fetch failed')) {
+      return { user: null, error: res.error };
+    }
+
+    // Fallback: Check if email already exists locally
     if (
       email.toUpperCase() === DEMO_CREDENTIALS.email ||
       registered.some((u) => u.email.toUpperCase() === email.toUpperCase())

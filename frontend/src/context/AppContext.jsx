@@ -76,7 +76,7 @@ export const AppProvider = ({ children }) => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [authPromptModal, setAuthPromptModal] = useState({ isOpen: false, actionName: '', redirectPath: '' });
 
-  // Fetch teams from database service on mount
+  // Fetch teams and database entities on mount
   const refreshDbTeams = async () => {
     const { data } = await databaseService.getTeams();
     if (data) {
@@ -86,6 +86,25 @@ export const AppProvider = ({ children }) => {
 
   useEffect(() => {
     refreshDbTeams();
+    const loadDbData = async () => {
+      try {
+        const dbHacks = await databaseService.getHackathons();
+        if (dbHacks && Array.isArray(dbHacks) && dbHacks.length > 0) {
+          setHackathons(dbHacks);
+        }
+        const dbCands = await databaseService.getStudents();
+        if (dbCands && Array.isArray(dbCands) && dbCands.length > 0) {
+          setCandidates(dbCands);
+        }
+        const savedIds = await databaseService.getSavedHackathonIds(currentUser?.id || 'aarav-demo');
+        if (savedIds && Array.isArray(savedIds)) {
+          setSavedHackathons(savedIds);
+        }
+      } catch (err) {
+        console.warn('Initial live DB sync fallback:', err);
+      }
+    };
+    loadDbData();
   }, []);
 
   // Sync to localStorage
@@ -247,17 +266,19 @@ export const AppProvider = ({ children }) => {
     return { success: false, error: result.error };
   };
 
-  const toggleSaveHackathon = (hackathonId) => {
+  const toggleSaveHackathon = async (hackathonId) => {
     if (!requireAuth(null, 'save hackathons', `/hackathons/${hackathonId}`)) {
       return;
     }
-    const res = databaseService.saveHackathon(hackathonId);
-    setSavedHackathons(res.saved);
-    addToast({
-      type: res.isSaved ? 'success' : 'info',
-      title: res.isSaved ? 'Hackathon Saved' : 'Removed from Saved',
-      message: res.isSaved ? 'Added to your bookmarked hackathons.' : 'Removed from bookmarks.'
-    });
+    const res = await databaseService.saveHackathon(hackathonId, authState.userId || currentUser.id || 'aarav-demo');
+    if (res && res.saved) {
+      setSavedHackathons(res.saved);
+      addToast({
+        type: res.isSaved ? 'success' : 'info',
+        title: res.isSaved ? 'Hackathon Saved' : 'Removed from Saved',
+        message: res.isSaved ? 'Added to your bookmarked hackathons.' : 'Removed from bookmarks.'
+      });
+    }
   };
 
   // Open Create Team modal with optional preselected hackathon
@@ -315,6 +336,13 @@ export const AppProvider = ({ children }) => {
       sent: [newSentInv, ...prev.sent]
     }));
 
+    // Persist to MySQL database in background
+    if (team?.id && candidate?.id) {
+      databaseService.sendInvitation(team.id, candidate.id, candidate.role, customNote).catch((err) => {
+        console.warn('MySQL sendInvitation error:', err);
+      });
+    }
+
     addToast({
       type: 'success',
       title: 'Invitation Sent',
@@ -366,6 +394,16 @@ export const AppProvider = ({ children }) => {
         title: 'Invitation Accepted',
         message: `You accepted the invitation from ${invitation.teamName || 'the team'}.`
       });
+    }
+
+    // Persist to MySQL database in background
+    if (team?.id) {
+      const candidateId = candidateToJoin?.id || invitation.candidateId;
+      if (candidateId) {
+        databaseService.respondInvitation(team.id, candidateId, 'Accepted').catch((err) => {
+          console.warn('MySQL respondInvitation error:', err);
+        });
+      }
     }
 
     setInvitations((prev) => ({
