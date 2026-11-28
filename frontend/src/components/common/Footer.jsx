@@ -1,11 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
-import { RotateCcw, Heart, Shield, Terminal, ArrowUpRight } from 'lucide-react';
+import { Heart, Shield, Terminal, ArrowUpRight } from 'lucide-react';
 
 const Footer = () => {
-  const { resetDemoData } = useApp();
-
   return (
     <footer className="bg-white border-t border-[#E2E8F0] mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -31,15 +28,6 @@ const Footer = () => {
               Find the people who complete your team — by skills, roles and hackathon goals.
               Designed specifically for university hackathon participants and fast-moving project teams.
             </p>
-            <div className="pt-2 flex items-center gap-2">
-              <button
-                onClick={resetDemoData}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-[#475569] transition-colors border border-slate-200"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset Prototype Data
-              </button>
-            </div>
           </div>
 
           {/* Quick Links */}

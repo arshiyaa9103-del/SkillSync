@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS STUDENT (
     Password_Hash VARCHAR(255) NOT NULL,
     Department VARCHAR(100) NOT NULL,
     Year VARCHAR(20) NOT NULL,
+    Course VARCHAR(100) DEFAULT 'B.Tech',
+    Branch VARCHAR(100) DEFAULT 'Computer Science & Engineering',
     Availability_Status ENUM('Available', 'Busy') DEFAULT 'Available',
     University VARCHAR(150) DEFAULT 'National Institute of Technology',
     Primary_Role VARCHAR(100) DEFAULT 'Full-Stack Developer',

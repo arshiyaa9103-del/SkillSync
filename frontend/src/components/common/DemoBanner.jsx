@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Sparkles, ArrowRight, RotateCcw, ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
+import { Sparkles, ArrowRight, ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const DemoBanner = () => {
-  const { team, resetDemoData } = useApp();
+  const { team } = useApp();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
 
@@ -43,15 +43,6 @@ const DemoBanner = () => {
           >
             <span>{isExpanded ? 'Hide Presentation Flow' : 'View Recommended 5-Min Judge Demo Flow'}</span>
             {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
-
-          <button
-            onClick={resetDemoData}
-            title="Reset data to initial demo state (4/6 members, 74% coverage)"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white font-medium transition-colors cursor-pointer border border-white/20"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Reset Demo</span>
           </button>
         </div>
       </div>

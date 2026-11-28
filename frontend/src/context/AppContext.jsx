@@ -565,12 +565,6 @@ export const AppProvider = ({ children }) => {
     setNotifications(initialNotifications);
     setSavedHackathons([]);
     refreshDbTeams();
-
-    addToast({
-      type: 'info',
-      title: 'Demo Data Reset',
-      message: 'Application reset to pristine presentation state (4/6 members, 74% coverage).'
-    });
   };
 
   return (

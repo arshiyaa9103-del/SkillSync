@@ -65,6 +65,8 @@ export const authController = {
         avatar: student.Avatar || student.Stu_Name.substring(0, 2).toUpperCase(),
         role: student.Primary_Role || 'Full-Stack Developer',
         year: student.Year,
+        course: student.Course || 'B.Tech',
+        branch: student.Branch || student.Department,
         department: student.Department,
         university: student.University || 'National Institute of Technology',
         badge: student.Availability_Status === 'Available' ? 'Available for Hackathons' : 'Busy',
@@ -128,10 +130,10 @@ export const authController = {
 
       await pool.query(
         `INSERT INTO STUDENT (
-          Stu_ID, Stu_Name, Email, Password_Hash, Department, Year, Availability_Status,
+          Stu_ID, Stu_Name, Email, Password_Hash, Department, Year, Course, Branch, Availability_Status,
           University, Primary_Role, Avatar
-        ) VALUES (?, ?, ?, ?, ?, ?, 'Available', ?, ?, ?)`,
-        [newStuId, fullName, cleanEmail, passwordHash, department, year, university, primaryRole || 'Full-Stack Developer', initials]
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Available', ?, ?, ?)`,
+        [newStuId, fullName, cleanEmail, passwordHash, department, year, course, branch, university, primaryRole || 'Full-Stack Developer', initials]
       );
 
       // Process skills
@@ -169,6 +171,8 @@ export const authController = {
         avatar: initials,
         role: primaryRole || 'Full-Stack Developer',
         year,
+        course,
+        branch,
         department,
         university,
         badge: 'Available for Hackathons',
@@ -206,6 +210,8 @@ export const authController = {
         avatar: student.Avatar,
         role: student.Primary_Role,
         year: student.Year,
+        course: student.Course,
+        branch: student.Branch,
         department: student.Department,
         university: student.University,
         badge: student.Availability_Status === 'Available' ? 'Available for Hackathons' : 'Busy',

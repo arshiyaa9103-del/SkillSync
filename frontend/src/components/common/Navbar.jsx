@@ -16,7 +16,6 @@ import {
   CheckCircle,
   Inbox,
   LogOut,
-  RotateCcw,
   Sparkles,
   Bookmark,
   Home,
@@ -33,7 +32,6 @@ const Navbar = () => {
     notifications,
     markNotificationRead,
     markAllNotificationsRead,
-    resetDemoData,
     invitations,
     logout
   } = useApp();
@@ -329,7 +327,7 @@ const Navbar = () => {
                       </div>
 
                       {/* Logout Action */}
-                      <div className="p-2 border-t border-slate-100 bg-slate-50 space-y-1">
+                      <div className="p-2 border-t border-slate-100 bg-slate-50">
                         <button
                           type="button"
                           onClick={handleLogout}
@@ -337,18 +335,6 @@ const Navbar = () => {
                         >
                           <LogOut className="w-4 h-4" />
                           Logout
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            resetDemoData();
-                            closeAllDropdowns();
-                          }}
-                          className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Reset Demo Data
                         </button>
                       </div>
                     </div>
