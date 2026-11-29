@@ -2,6 +2,7 @@ import { initialCurrentUser } from '../data/mockData';
 import { api } from './api';
 
 const AUTH_STORAGE_KEY = 'skillsync_auth';
+const TOKEN_STORAGE_KEY = 'skillsync_auth_token';
 const REGISTERED_USERS_KEY = 'skillsync_registered_users_v2';
 
 // Demo credentials specified by requirements
@@ -15,6 +16,7 @@ export const authService = {
   getAuthState() {
     try {
       const data = localStorage.getItem(AUTH_STORAGE_KEY);
+      const token = localStorage.getItem(TOKEN_STORAGE_KEY);
       if (data) {
         const parsed = JSON.parse(data);
         if (parsed && parsed.isAuthenticated) {
@@ -22,7 +24,8 @@ export const authService = {
             isAuthenticated: true,
             userId: parsed.userId,
             email: parsed.email,
-            user: parsed.user
+            user: parsed.user,
+            token: token || parsed.token || null
           };
         }
       }
@@ -34,8 +37,13 @@ export const authService = {
       isAuthenticated: false,
       userId: null,
       email: null,
-      user: null
+      user: null,
+      token: null
     };
+  },
+
+  getToken() {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || null;
   },
 
   // Perform login
@@ -43,14 +51,19 @@ export const authService = {
     // 1. Try real backend API
     const res = await api.post('/auth/login', { email, password });
     if (res.data && res.data.success && res.data.user) {
+      const token = res.data.token || null;
+      if (token) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      }
       const authData = {
         isAuthenticated: true,
         userId: res.data.user.id,
         email: res.data.user.email,
-        user: res.data.user
+        user: res.data.user,
+        token
       };
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
-      return { user: res.data.user, error: null };
+      return { user: res.data.user, token, error: null };
     }
 
     const cleanEmail = (email || '').trim().toUpperCase();
@@ -159,14 +172,19 @@ export const authService = {
     // 1. Try real backend API
     const res = await api.post('/auth/signup', formData);
     if (res.data && res.data.success && res.data.user) {
+      const token = res.data.token || null;
+      if (token) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      }
       const authData = {
         isAuthenticated: true,
         userId: res.data.user.id,
         email: res.data.user.email,
-        user: res.data.user
+        user: res.data.user,
+        token
       };
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
-      return { user: res.data.user, error: null };
+      return { user: res.data.user, token, error: null };
     } else if (res.error && !res.error.includes('fetch failed')) {
       return { user: null, error: res.error };
     }
@@ -229,6 +247,7 @@ export const authService = {
   // Perform logout
   logout() {
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
     return { success: true };
   }
 };

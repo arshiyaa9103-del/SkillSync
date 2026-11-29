@@ -100,12 +100,19 @@ export const AppProvider = ({ children }) => {
         if (savedIds && Array.isArray(savedIds)) {
           setSavedHackathons(savedIds);
         }
+        const dbInvites = await databaseService.getInvitations(currentUser?.id || 'aarav-demo');
+        if (dbInvites && (Array.isArray(dbInvites.received) || Array.isArray(dbInvites.sent))) {
+          setInvitations({
+            received: dbInvites.received || [],
+            sent: dbInvites.sent || []
+          });
+        }
       } catch (err) {
         console.warn('Initial live DB sync fallback:', err);
       }
     };
     loadDbData();
-  }, []);
+  }, [currentUser?.id]);
 
   // Sync to localStorage
   useEffect(() => {
@@ -208,8 +215,10 @@ export const AppProvider = ({ children }) => {
       isAuthenticated: false,
       userId: null,
       email: null,
-      user: null
+      user: null,
+      token: null
     });
+    setCurrentUser(initialCurrentUser);
     addToast({
       type: 'info',
       title: 'Logged out',
@@ -313,26 +322,8 @@ export const AppProvider = ({ children }) => {
       reason: customNote || `Filling the ${candidate.role} skill gap for ${team.name}`
     };
 
-    const newRecId = `inv-rec-sim-${Date.now()}`;
-    const newRecInv = {
-      id: newRecId,
-      originalSentId: newSentId,
-      candidateId: candidate.id,
-      candidateName: candidate.name,
-      teamName: team.name,
-      hackathonName: team.hackathonName || 'TechNova Challenge 2026',
-      invitedBy: currentUser.name,
-      invitedByAvatar: currentUser.avatar,
-      role: candidate.role,
-      date: 'Just now',
-      status: 'Pending',
-      teamSize: `${team.members.length} / ${team.targetMembers} Members`,
-      message: customNote || `Hi ${candidate.name}, Aarav invited you to join ${team.name} as our ${candidate.role}!`,
-      isSimulatedCandidateResponse: true
-    };
-
     setInvitations((prev) => ({
-      received: [newRecInv, ...prev.received],
+      received: prev.received,
       sent: [newSentInv, ...prev.sent]
     }));
 
@@ -348,18 +339,6 @@ export const AppProvider = ({ children }) => {
       title: 'Invitation Sent',
       message: `Invitation successfully sent to ${candidate.name}.`
     });
-
-    setNotifications((prev) => [
-      {
-        id: `notif-${Date.now()}`,
-        title: 'Invitation Sent',
-        message: `You invited ${candidate.name} (${candidate.role}) to join ${team.name}.`,
-        time: 'Just now',
-        read: false,
-        type: 'info'
-      },
-      ...prev
-    ]);
 
     setInviteModalCandidate(null);
   };
@@ -397,13 +376,12 @@ export const AppProvider = ({ children }) => {
     }
 
     // Persist to MySQL database in background
-    if (team?.id) {
-      const candidateId = candidateToJoin?.id || invitation.candidateId;
-      if (candidateId) {
-        databaseService.respondInvitation(team.id, candidateId, 'Accepted').catch((err) => {
-          console.warn('MySQL respondInvitation error:', err);
-        });
-      }
+    const targetTeamId = invitation.teamId || team?.id;
+    const candidateId = candidateToJoin?.id || invitation.candidateId || currentUser?.id;
+    if (targetTeamId && candidateId) {
+      databaseService.respondInvitation(targetTeamId, candidateId, 'accept').catch((err) => {
+        console.warn('MySQL respondInvitation error:', err);
+      });
     }
 
     setInvitations((prev) => ({

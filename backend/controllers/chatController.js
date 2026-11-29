@@ -5,7 +5,7 @@ export const chatController = {
   async getMessages(req, res) {
     try {
       const { teamId } = req.params;
-      const { currentUserId = 'aarav-demo' } = req.query;
+      const currentUserId = req.user?.id || req.query.currentUserId || 'aarav-demo';
 
       const [rows] = await pool.query(
         `SELECT tm.Message_ID AS id,
@@ -42,7 +42,8 @@ export const chatController = {
   async sendMessage(req, res) {
     try {
       const { teamId } = req.params;
-      const { senderId = 'aarav-demo', text } = req.body;
+      const { text } = req.body;
+      const senderId = req.user?.id || req.body.senderId || 'aarav-demo';
 
       if (!text || !text.trim()) {
         return res.status(400).json({ error: 'Message text is required.' });

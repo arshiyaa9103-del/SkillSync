@@ -199,7 +199,7 @@ export const hackathonController = {
   async toggleSaveHackathon(req, res) {
     try {
       const { hackathonId } = req.params;
-      const { stuId = 'aarav-demo' } = req.body;
+      const stuId = req.user?.id || req.body.stuId || 'aarav-demo';
 
       const [existing] = await pool.query(
         'SELECT * FROM SAVED_HACKATHONS WHERE Stu_ID = ? AND Hack_ID = ?',
@@ -223,7 +223,7 @@ export const hackathonController = {
   // Get saved hackathons
   async getSavedHackathons(req, res) {
     try {
-      const { stuId = 'aarav-demo' } = req.query;
+      const stuId = req.user?.id || req.query.stuId || 'aarav-demo';
       const [rows] = await pool.query('SELECT Hack_ID FROM SAVED_HACKATHONS WHERE Stu_ID = ?', [stuId]);
       return res.json(rows.map((r) => r.Hack_ID));
     } catch (err) {

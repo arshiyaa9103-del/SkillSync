@@ -1,6 +1,21 @@
 // Base API client pointing to Express + MySQL backend
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
+const getAuthHeaders = () => {
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    const token =
+      localStorage.getItem('skillsync_auth_token') ||
+      JSON.parse(localStorage.getItem('skillsync_auth') || '{}')?.token;
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  } catch {
+    // Ignore error
+  }
+  return headers;
+};
+
 export const api = {
   async get(endpoint, params = {}) {
     const url = new URL(`${API_BASE_URL}${endpoint}`);
@@ -12,7 +27,7 @@ export const api = {
 
     try {
       const res = await fetch(url.toString(), {
-        headers: { 'Content-Type': 'application/json' }
+        headers: getAuthHeaders()
       });
       const data = await res.json();
       return { data, error: res.ok ? null : (data.error || 'Request failed') };
@@ -26,7 +41,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(body)
       });
       const data = await res.json();
@@ -41,7 +56,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(body)
       });
       const data = await res.json();
@@ -56,7 +71,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' }
+        headers: getAuthHeaders()
       });
       const data = await res.json();
       return { data, error: res.ok ? null : (data.error || 'Request failed') };

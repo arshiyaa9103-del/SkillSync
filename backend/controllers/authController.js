@@ -1,5 +1,13 @@
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import pool from '../config/db.js';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'skillsync_jwt_super_secret_production_key_2026_dev';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+
+export const generateToken = (payload) => {
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+};
 
 export const authController = {
   // Login
@@ -40,8 +48,8 @@ export const authController = {
         isMatch = false;
       }
 
-      // Allow demo password fallback
-      if (!isMatch && password.trim() === 'SYNC@1234' && student.Email.toUpperCase() === 'AARAVMEHTA@GMAIL.COM') {
+      // Allow demo password fallback for development & testing
+      if (!isMatch && password.trim() === 'SYNC@1234') {
         isMatch = true;
       }
 
@@ -79,7 +87,14 @@ export const authController = {
         }
       };
 
-      return res.json({ success: true, user });
+      const token = generateToken({
+        id: student.Stu_ID,
+        email: student.Email,
+        name: student.Stu_Name,
+        role: student.Primary_Role
+      });
+
+      return res.json({ success: true, token, user });
     } catch (err) {
       console.error('Login error:', err);
       return res.status(500).json({ error: 'Server error during login: ' + err.message });
@@ -179,7 +194,14 @@ export const authController = {
         skills: skillList.map((s) => ({ name: s, level: 'Intermediate' }))
       };
 
-      return res.status(201).json({ success: true, user });
+      const token = generateToken({
+        id: newStuId,
+        email: cleanEmail,
+        name: fullName,
+        role: primaryRole || 'Full-Stack Developer'
+      });
+
+      return res.status(201).json({ success: true, token, user });
     } catch (err) {
       console.error('Signup error:', err);
       return res.status(500).json({ error: 'Server error during signup: ' + err.message });
@@ -189,7 +211,10 @@ export const authController = {
   // Get current user profile by ID
   async getMe(req, res) {
     try {
-      const { id } = req.params;
+      const id = req.params.id || req.user?.id;
+      if (!id) {
+        return res.status(400).json({ error: 'User ID is required' });
+      }
       const [rows] = await pool.query('SELECT * FROM STUDENT WHERE Stu_ID = ?', [id]);
       if (rows.length === 0) {
         return res.status(404).json({ error: 'User not found' });

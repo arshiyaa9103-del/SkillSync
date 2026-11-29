@@ -220,6 +220,8 @@ export const teamController = {
         required_skills = []
       } = req.body;
 
+      const effectiveLeaderId = req.user?.id || leader_id;
+
       if (!name) {
         return res.status(400).json({ error: 'Team name is required.' });
       }
@@ -232,14 +234,14 @@ export const teamController = {
         `INSERT INTO TEAM (
           Team_ID, Team_Name, Description, Status, Hack_ID, Created_By, Min_Team_Size, Max_Team_Size
         ) VALUES (?, ?, ?, 'Building', ?, ?, ?, ?)`,
-        [teamId, name, description || `Building a project for the hackathon.`, hackId, leader_id, min_team_size, max_team_size]
+        [teamId, name, description || `Building a project for the hackathon.`, hackId, effectiveLeaderId, min_team_size, max_team_size]
       );
 
       // 2. Add creator to TEAM_MEMBERS
       await connection.query(
         `INSERT INTO TEAM_MEMBERS (Team_ID, Stu_ID, Role, Membership_Status)
          VALUES (?, ?, 'Team Lead', 'Active')`,
-        [teamId, leader_id]
+        [teamId, effectiveLeaderId]
       );
 
       // 3. Add requirements
@@ -270,7 +272,7 @@ export const teamController = {
           id: teamId,
           name,
           hackathon_id: hackId,
-          leader_id
+          leader_id: effectiveLeaderId
         }
       });
     } catch (err) {
@@ -311,7 +313,7 @@ export const teamController = {
       const { id: teamId, stuId } = req.params;
       const { action } = req.body; // 'accept' | 'decline'
 
-      if (action === 'accept') {
+      if (action && (action.toLowerCase() === 'accept' || action === 'Accepted')) {
         await pool.query(
           `UPDATE TEAM_MEMBERS SET Membership_Status = 'Active' WHERE Team_ID = ? AND Stu_ID = ?`,
           [teamId, stuId]
@@ -332,7 +334,7 @@ export const teamController = {
   // Get invitations for a student
   async getInvitations(req, res) {
     try {
-      const { stuId = 'aarav-demo' } = req.query;
+      const stuId = req.user?.id || req.query.stuId || 'aarav-demo';
 
       // Received: invitations where stuId is invited
       const [received] = await pool.query(

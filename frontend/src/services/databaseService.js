@@ -249,7 +249,7 @@ export const databaseService = {
   // Invitations
   async getInvitations(stuId = 'aarav-demo') {
     const res = await api.get('/teams/invitations', { stuId });
-    if (res.data && res.data.received) {
+    if (res.data && (Array.isArray(res.data.received) || Array.isArray(res.data.sent))) {
       return res.data;
     }
     return null;
