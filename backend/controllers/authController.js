@@ -49,7 +49,7 @@ export const authController = {
       }
 
       // Allow demo password fallback for development & testing
-      if (!isMatch && password.trim() === 'SYNC@1234') {
+      if (!isMatch && password.trim().toUpperCase() === 'SYNC@1234') {
         isMatch = true;
       }
 

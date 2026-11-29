@@ -66,7 +66,28 @@ export const hackathonController = {
           prizePool: h.Prize_Pool || '₹2,00,000',
           registeredTeams: Number(h.registeredTeams) || 0,
           spotsLeft: Math.max(0, 150 - (Number(h.registeredTeams) || 0)),
-          overview: h.Overview
+          overview: h.Overview || 'Explore challenge tracks and assemble your project squad.',
+          eligibility: [
+            'Currently enrolled undergraduate or postgraduate students from any recognized university.',
+            `Teams must consist of ${h.Min_Team_Size} to ${h.Max_Team_Size} active members.`,
+            'Inter-college and multi-disciplinary teams are strongly encouraged.',
+            'All submissions must be original code authored during the hackathon period.'
+          ],
+          rules: [
+            'No pre-built repositories or commercial templates allowed before kickoff.',
+            'Use of open-source libraries and public APIs is permitted with proper attribution.',
+            'Teams must commit source code regularly to the designated platform repository.'
+          ],
+          prizes: [
+            { rank: '1st Place (Grand Champion)', amount: h.Prize_Pool ? `60% of ${h.Prize_Pool}` : '₹1,50,000', perks: 'Cloud Credits + Fast-track Interviews' },
+            { rank: '2nd Place (Runner Up)', amount: h.Prize_Pool ? `30% of ${h.Prize_Pool}` : '₹75,000', perks: 'Ecosystem Mentorship + Hardware Kits' },
+            { rank: '3rd Place (Innovation Award)', amount: h.Prize_Pool ? `10% of ${h.Prize_Pool}` : '₹25,000', perks: 'Incubation Access & Subscriptions' }
+          ],
+          timeline: [
+            { date: `${start}`, event: 'Kickoff & Challenge Track Reveal' },
+            { date: 'Mid-Sprint', event: 'Mentorship & Architecture Check' },
+            { date: `${end}`, event: 'Final Code Freeze & Pitch Presentations' }
+          ]
         };
       });
 
@@ -133,6 +154,11 @@ export const hackathonController = {
           { rank: '1st Place (Grand Champion)', amount: h.Prize_Pool ? `60% of ${h.Prize_Pool}` : '₹1,50,000', perks: 'Cloud Credits + Fast-track Interviews' },
           { rank: '2nd Place (Runner Up)', amount: h.Prize_Pool ? `30% of ${h.Prize_Pool}` : '₹75,000', perks: 'Ecosystem Mentorship + Hardware Kits' },
           { rank: '3rd Place (Innovation Award)', amount: h.Prize_Pool ? `10% of ${h.Prize_Pool}` : '₹25,000', perks: 'Incubation Access & Subscriptions' }
+        ],
+        timeline: [
+          { date: `${start}`, event: 'Kickoff & Challenge Track Reveal' },
+          { date: 'Mid-Sprint', event: 'Mentorship & Architecture Check' },
+          { date: `${end}`, event: 'Final Code Freeze & Pitch Presentations' }
         ]
       };
 

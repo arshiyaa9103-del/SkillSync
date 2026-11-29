@@ -17,34 +17,34 @@ const HackathonsPage = () => {
   // Extract all unique domains
   const allDomains = useMemo(() => {
     const set = new Set();
-    hackathons.forEach((h) => h.domains.forEach((d) => set.add(d)));
+    (hackathons || []).forEach((h) => (h.domains || []).forEach((d) => set.add(d)));
     return ['All', ...Array.from(set)];
   }, [hackathons]);
 
   const filteredHackathons = useMemo(() => {
-    return hackathons.filter((h) => {
+    return (hackathons || []).filter((h) => {
       // Status tab filter
-      if (activeTab !== 'All' && h.status.toLowerCase() !== activeTab.toLowerCase()) {
+      if (activeTab !== 'All' && (h.status || '').toLowerCase() !== activeTab.toLowerCase()) {
         return false;
       }
 
       // Domain filter
-      if (selectedDomain !== 'All' && !h.domains.includes(selectedDomain)) {
+      if (selectedDomain !== 'All' && !(h.domains || []).includes(selectedDomain)) {
         return false;
       }
 
       // Mode filter
-      if (selectedMode !== 'All' && h.mode.toLowerCase() !== selectedMode.toLowerCase()) {
+      if (selectedMode !== 'All' && (h.mode || '').toLowerCase() !== selectedMode.toLowerCase()) {
         return false;
       }
 
       // Search query (title, tagline, domains, location)
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
-        const matchesTitle = h.title.toLowerCase().includes(query);
-        const matchesTagline = h.tagline.toLowerCase().includes(query);
-        const matchesDomain = h.domains.some((d) => d.toLowerCase().includes(query));
-        const matchesMode = h.mode.toLowerCase().includes(query);
+        const matchesTitle = (h.title || '').toLowerCase().includes(query);
+        const matchesTagline = (h.tagline || '').toLowerCase().includes(query);
+        const matchesDomain = (h.domains || []).some((d) => (d || '').toLowerCase().includes(query));
+        const matchesMode = (h.mode || '').toLowerCase().includes(query);
         if (!matchesTitle && !matchesTagline && !matchesDomain && !matchesMode) {
           return false;
         }

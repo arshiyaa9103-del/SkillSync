@@ -38,7 +38,14 @@ export const AppProvider = ({ children }) => {
 
   // 2. DATABASE TEAMS STATE
   const [dbTeams, setDbTeams] = useState([]);
-  const [savedHackathons, setSavedHackathons] = useState(() => databaseService.getSavedHackathonIds());
+  const [savedHackathons, setSavedHackathons] = useState(() => {
+    try {
+      const cached = localStorage.getItem('skillsync_saved_hackathons_v1');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Active focused team (defaults to Team Nova)
   const [team, setTeam] = useState(() => {
@@ -52,8 +59,12 @@ export const AppProvider = ({ children }) => {
   });
 
   const [hackathons, setHackathons] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.HACKATHONS);
-    return saved ? JSON.parse(saved) : initialHackathons;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.HACKATHONS);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [invitations, setInvitations] = useState(() => {
@@ -89,7 +100,7 @@ export const AppProvider = ({ children }) => {
     const loadDbData = async () => {
       try {
         const dbHacks = await databaseService.getHackathons();
-        if (dbHacks && Array.isArray(dbHacks) && dbHacks.length > 0) {
+        if (Array.isArray(dbHacks)) {
           setHackathons(dbHacks);
         }
         const dbCands = await databaseService.getStudents();

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { databaseService } from '../services/databaseService';
 import StatusBadge from '../components/common/StatusBadge';
 import ProgressBar from '../components/common/ProgressBar';
 import Button from '../components/common/Button';
@@ -20,7 +21,8 @@ import {
   Award,
   ChevronRight,
   UserPlus,
-  Bookmark
+  Bookmark,
+  Loader2
 } from 'lucide-react';
 
 const HackathonDetailPage = () => {
@@ -28,7 +30,52 @@ const HackathonDetailPage = () => {
   const { hackathons, team, requireAuth, savedHackathons, toggleSaveHackathon } = useApp();
   const navigate = useNavigate();
 
-  const hackathon = hackathons.find((h) => h.id === id) || hackathons[0];
+  const [detailHackathon, setDetailHackathon] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchDetail = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await databaseService.getHackathonById(id);
+        if (isMounted) {
+          if (data) {
+            setDetailHackathon(data);
+          } else {
+            const found = hackathons.find((h) => h.id === id);
+            setDetailHackathon(found || null);
+          }
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message);
+          const found = hackathons.find((h) => h.id === id);
+          setDetailHackathon(found || null);
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchDetail();
+    return () => { isMounted = false; };
+  }, [id, hackathons]);
+
+  const hackathon = detailHackathon || hackathons.find((h) => h.id === id);
+
+  const isSaved = Array.isArray(savedHackathons) && hackathon ? savedHackathons.includes(hackathon.id) : false;
+
+  if (loading && !hackathon) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-24 flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-[#2563EB]" />
+        <p className="text-sm text-[#64748B] font-medium">Loading challenge details...</p>
+      </div>
+    );
+  }
 
   if (!hackathon) {
     return (
@@ -36,15 +83,13 @@ const HackathonDetailPage = () => {
         <EmptyState
           icon={Trophy}
           title="Hackathon Not Found"
-          description="The requested challenge could not be located in our catalog."
+          description={error ? `Unable to load challenge: ${error}` : "The requested challenge could not be located in our catalog."}
           actionText="Browse All Hackathons"
           onAction={() => navigate('/hackathons')}
         />
       </div>
     );
   }
-
-  const isCurrentTeamTarget = team.hackathonId === hackathon.id || team.hackathonName === hackathon.title;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -102,7 +147,7 @@ const HackathonDetailPage = () => {
 
             {/* Domains */}
             <div className="flex flex-wrap gap-2 pt-2">
-              {hackathon.domains.map((dom, i) => (
+              {(hackathon.domains || []).map((dom, i) => (
                 <span
                   key={i}
                   className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#2563EB] text-xs font-semibold border border-blue-100"
@@ -137,11 +182,11 @@ const HackathonDetailPage = () => {
             <Button
               variant="outline"
               size="sm"
-              className={`w-full ${savedHackathons?.includes(hackathon.id) ? 'text-[#2563EB] bg-blue-50 border-blue-200' : 'text-[#64748B]'}`}
+              className={`w-full ${isSaved ? 'text-[#2563EB] bg-blue-50 border-blue-200' : 'text-[#64748B]'}`}
               icon={Bookmark}
               onClick={() => toggleSaveHackathon(hackathon.id)}
             >
-              {savedHackathons?.includes(hackathon.id) ? 'Saved' : 'Save Hackathon'}
+              {isSaved ? 'Saved' : 'Save Hackathon'}
             </Button>
           </div>
         </div>
@@ -162,7 +207,7 @@ const HackathonDetailPage = () => {
           </div>
 
           {/* Section: Problem Domains */}
-          {hackathon.problemDomains && (
+          {Array.isArray(hackathon.problemDomains) && hackathon.problemDomains.length > 0 && (
             <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/90 shadow-sm space-y-4">
               <h2 className="text-lg font-bold text-[#0F172A] pb-2 border-b border-slate-100">
                 Problem Domains & Challenge Tracks
@@ -179,7 +224,7 @@ const HackathonDetailPage = () => {
           )}
 
           {/* Section: Prizes */}
-          {hackathon.prizes && (
+          {Array.isArray(hackathon.prizes) && hackathon.prizes.length > 0 && (
             <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/90 shadow-sm space-y-4">
               <h2 className="text-lg font-bold text-[#0F172A] pb-2 border-b border-slate-100">
                 Prizes & Awards (Total {hackathon.prizePool})
@@ -202,7 +247,7 @@ const HackathonDetailPage = () => {
           )}
 
           {/* Section: Timeline */}
-          {hackathon.timeline && (
+          {Array.isArray(hackathon.timeline) && hackathon.timeline.length > 0 && (
             <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/90 shadow-sm space-y-4">
               <h2 className="text-lg font-bold text-[#0F172A] pb-2 border-b border-slate-100">
                 Event Schedule & Timeline
@@ -220,120 +265,107 @@ const HackathonDetailPage = () => {
           )}
 
           {/* Section: Eligibility & Rules */}
-          <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/90 shadow-sm space-y-4">
-            <h2 className="text-lg font-bold text-[#0F172A] pb-2 border-b border-slate-100">
-              Eligibility & Guidelines
-            </h2>
-            <ul className="space-y-2 text-xs text-[#475569]">
-              {hackathon.eligibility.map((item, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: TEAM READINESS & ELIGIBILITY (4 Cols) */}
-        <div className="lg:col-span-4 sticky top-24 space-y-6">
-          <div className="bg-white rounded-2xl p-6 border-2 border-blue-200/80 shadow-md space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
-                  Eligibility Tracker
-                </span>
-                <h3 className="text-lg font-bold text-[#0F172A]">
-                  Team Readiness
-                </h3>
-              </div>
-              <span className="text-xs font-bold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                {team.name}
-              </span>
-            </div>
-
-            {/* Members & Coverage Stats */}
-            <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-xs text-[#64748B] block">Members</span>
-                <span className="text-xl font-black text-[#0F172A]">
-                  {team.members.length} / {team.targetMembers}
-                </span>
-              </div>
-              <div className="p-3 rounded-xl bg-blue-50 border border-blue-100">
-                <span className="text-xs text-[#2563EB] block">Skill Coverage</span>
-                <span className="text-xl font-black text-[#2563EB]">
-                  {team.overallCoverage}%
-                </span>
-              </div>
-            </div>
-
-            {/* Coverage Progress Bar */}
-            <div className="space-y-1.5">
-              <ProgressBar value={team.overallCoverage} showValue={false} height="md" />
-              <div className="flex justify-between items-center text-xs">
-                <span className="font-semibold text-[#0F172A]">Readiness Status:</span>
-                <span className={`font-bold ${team.members.length >= team.targetMembers ? 'text-[#16A34A]' : 'text-amber-700'}`}>
-                  {team.eligibilityStatus.statusText}
-                </span>
-              </div>
-            </div>
-
-            {/* Requirements Checklist */}
-            <div className="space-y-2.5 pt-2 border-t border-slate-100">
-              <p className="text-xs font-bold text-[#475569] uppercase tracking-wider">
-                Requirements Checklist:
-              </p>
-              <ul className="space-y-2 text-xs">
-                {team.eligibilityStatus.checklist.map((item, i) => (
-                  <li
-                    key={i}
-                    className={`flex items-start gap-2 p-2 rounded-lg ${
-                      item.passed
-                        ? 'bg-emerald-50 text-emerald-900 border border-emerald-100'
-                        : 'bg-amber-50 text-amber-900 border border-amber-200'
-                    }`}
-                  >
-                    {item.passed ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    )}
-                    <span className="font-medium leading-tight">{item.text}</span>
+          {Array.isArray(hackathon.eligibility) && hackathon.eligibility.length > 0 && (
+            <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/90 shadow-sm space-y-4">
+              <h2 className="text-lg font-bold text-[#0F172A] pb-2 border-b border-slate-100">
+                Eligibility & Guidelines
+              </h2>
+              <ul className="space-y-2 text-xs text-[#475569]">
+                {hackathon.eligibility.map((item, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                    <span>{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
-
-            {/* Action Button */}
-            <div className="pt-2">
-              <Link to="/find-teammates" className="block">
-                <Button variant="primary" size="lg" className="w-full" icon={UserPlus}>
-                  Complete Team
-                </Button>
-              </Link>
-            </div>
-          </div>
-
-          {/* Quick Roster Snippet */}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm space-y-3">
-            <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-[#0F172A]">Roster ({team.members.length})</span>
-              <Link to="/teams/team-nova" className="text-[#2563EB] hover:underline font-semibold">
-                Manage
-              </Link>
-            </div>
-            <div className="space-y-2">
-              {team.members.map((m, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs">
-                  <Avatar name={m.name} initials={m.avatar} size="xs" />
-                  <span className="font-semibold text-[#0F172A] truncate flex-1">{m.name}</span>
-                  <span className="text-[11px] text-[#64748B]">{m.role}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
+
+        {/* RIGHT COLUMN: TEAM READINESS & ELIGIBILITY (4 Cols) */}
+        {team && (
+          <div className="lg:col-span-4 sticky top-24 space-y-6">
+            <div className="bg-white rounded-2xl p-6 border-2 border-blue-200/80 shadow-md space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+                    Eligibility Tracker
+                  </span>
+                  <h3 className="text-lg font-bold text-[#0F172A]">
+                    Team Readiness
+                  </h3>
+                </div>
+                <span className="text-xs font-bold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                  {team.name}
+                </span>
+              </div>
+
+              {/* Members & Coverage Stats */}
+              <div className="grid grid-cols-2 gap-3 text-center">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-xs text-[#64748B] block">Members</span>
+                  <span className="text-xl font-black text-[#0F172A]">
+                    {team.members?.length || 0} / {team.targetMembers || 6}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-100">
+                  <span className="text-xs text-[#2563EB] block">Skill Coverage</span>
+                  <span className="text-xl font-black text-[#2563EB]">
+                    {team.overallCoverage || 0}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Coverage Progress Bar */}
+              <div className="space-y-1.5">
+                <ProgressBar value={team.overallCoverage || 0} showValue={false} height="md" />
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-semibold text-[#0F172A]">Readiness Status:</span>
+                  <span className={`font-bold ${(team.members?.length || 0) >= (team.targetMembers || 6) ? 'text-[#16A34A]' : 'text-amber-700'}`}>
+                    {team.eligibilityStatus?.statusText || 'In Progress'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Requirements Checklist */}
+              {Array.isArray(team.eligibilityStatus?.checklist) && (
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                  <p className="text-xs font-bold text-[#475569] uppercase tracking-wider">
+                    Requirements Checklist:
+                  </p>
+                  <ul className="space-y-2 text-xs">
+                    {team.eligibilityStatus.checklist.map((item, i) => (
+                      <li
+                        key={i}
+                        className={`flex items-start gap-2 p-2 rounded-lg ${
+                          item.passed
+                            ? 'bg-emerald-50 text-emerald-900 border border-emerald-100'
+                            : 'bg-amber-50 text-amber-900 border border-amber-200'
+                        }`}
+                      >
+                        {item.passed ? (
+                          <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        )}
+                        <span className="font-medium leading-tight">{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Action Button */}
+              <div className="pt-2">
+                <Link to="/find-teammates" className="block">
+                  <Button variant="primary" size="lg" className="w-full" icon={UserPlus}>
+                    Complete Team
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

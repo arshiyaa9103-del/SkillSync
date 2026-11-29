@@ -186,43 +186,37 @@ export const databaseService = {
     };
   },
 
-  // Save / Bookmark a hackathon
-  async saveHackathon(hackathonId, stuId = null) {
-    // 1. Try real MySQL backend
-    const res = await api.post(`/hackathons/${hackathonId}/save`, { stuId });
-    if (res.data && res.data.saved) {
+  // Save / Bookmark a hackathon (real backend MySQL)
+  async saveHackathon(hackathonId) {
+    const res = await api.post(`/hackathons/${hackathonId}/save`);
+    if (res.data && Array.isArray(res.data.saved)) {
       localStorage.setItem(STORAGE_KEYS.SAVED_HACKATHONS, JSON.stringify(res.data.saved));
       return { isSaved: res.data.isSaved, saved: res.data.saved };
     }
+    return { isSaved: false, saved: [] };
+  },
 
-    // 2. Fallback
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SAVED_HACKATHONS) || '[]');
-    if (!saved.includes(hackathonId)) {
-      const updated = [...saved, hackathonId];
-      localStorage.setItem(STORAGE_KEYS.SAVED_HACKATHONS, JSON.stringify(updated));
-      return { isSaved: true, saved: updated };
-    } else {
-      const updated = saved.filter((id) => id !== hackathonId);
-      localStorage.setItem(STORAGE_KEYS.SAVED_HACKATHONS, JSON.stringify(updated));
-      return { isSaved: false, saved: updated };
+  async getSavedHackathonIds() {
+    const res = await api.get('/hackathons/saved');
+    if (res.data && Array.isArray(res.data)) {
+      localStorage.setItem(STORAGE_KEYS.SAVED_HACKATHONS, JSON.stringify(res.data));
+      return res.data;
+    }
+    try {
+      const cached = localStorage.getItem(STORAGE_KEYS.SAVED_HACKATHONS);
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
     }
   },
 
-  async getSavedHackathonIds(stuId = null) {
-    const res = await api.get('/hackathons/saved', { stuId });
+  // Hackathons (real backend MySQL)
+  async getHackathons(filters = {}) {
+    const res = await api.get('/hackathons', filters);
     if (res.data && Array.isArray(res.data)) {
       return res.data;
     }
-    return JSON.parse(localStorage.getItem(STORAGE_KEYS.SAVED_HACKATHONS) || '[]');
-  },
-
-  // Hackathons
-  async getHackathons(filters = {}) {
-    const res = await api.get('/hackathons', filters);
-    if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-      return res.data;
-    }
-    return initialHackathons;
+    return [];
   },
 
   async getHackathonById(id) {
@@ -230,7 +224,7 @@ export const databaseService = {
     if (res.data && res.data.id) {
       return res.data;
     }
-    return initialHackathons.find((h) => h.id === id) || null;
+    return null;
   },
 
   async createHackathon(payload) {

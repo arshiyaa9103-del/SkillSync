@@ -73,7 +73,7 @@ const HackathonCard = ({ hackathon }) => {
             Domains:
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {hackathon.domains.map((domain, idx) => (
+            {(hackathon.domains || []).map((domain, idx) => (
               <span
                 key={idx}
                 className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-[#334155] border border-slate-200"
