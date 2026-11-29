@@ -19,19 +19,27 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 const app = express();
 const PORT = process.env.PORT || 5001;
 
-// Allowed origins: use CLIENT_URL from env in production, fallback to local dev ports
+// Allowed origins: use CLIENT_URL in production, permit any local dev port dynamically
 const allowedOrigins = [
   process.env.CLIENT_URL,
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-  'http://localhost:3000'
-].filter(Boolean); // remove undefined if CLIENT_URL is not set
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
+  'http://localhost:5175',
+  'http://127.0.0.1:5175',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000'
+].filter(Boolean);
 
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (mobile apps, curl, Postman)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) {
+    // Allow configured production URL or explicit list
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    // Dynamically allow any localhost or 127.0.0.1 port for local development
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
       return callback(null, true);
     }
     callback(new Error(`CORS: Origin "${origin}" not allowed`));

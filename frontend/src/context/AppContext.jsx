@@ -96,23 +96,25 @@ export const AppProvider = ({ children }) => {
         if (dbCands && Array.isArray(dbCands) && dbCands.length > 0) {
           setCandidates(dbCands);
         }
-        const savedIds = await databaseService.getSavedHackathonIds(authState.userId || currentUser?.id);
-        if (savedIds && Array.isArray(savedIds)) {
-          setSavedHackathons(savedIds);
-        }
-        const dbInvites = await databaseService.getInvitations(authState.userId || currentUser?.id);
-        if (dbInvites && (Array.isArray(dbInvites.received) || Array.isArray(dbInvites.sent))) {
-          setInvitations({
-            received: dbInvites.received || [],
-            sent: dbInvites.sent || []
-          });
+        if (authState.isAuthenticated) {
+          const savedIds = await databaseService.getSavedHackathonIds(authState.userId || currentUser?.id);
+          if (savedIds && Array.isArray(savedIds)) {
+            setSavedHackathons(savedIds);
+          }
+          const dbInvites = await databaseService.getInvitations(authState.userId || currentUser?.id);
+          if (dbInvites && (Array.isArray(dbInvites.received) || Array.isArray(dbInvites.sent))) {
+            setInvitations({
+              received: dbInvites.received || [],
+              sent: dbInvites.sent || []
+            });
+          }
         }
       } catch (err) {
         console.warn('Initial live DB sync fallback:', err);
       }
     };
     loadDbData();
-  }, [currentUser?.id]);
+  }, [currentUser?.id, authState.isAuthenticated]);
 
   // Sync to localStorage
   useEffect(() => {
