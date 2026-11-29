@@ -1,5 +1,5 @@
-// Base API client pointing to Express + MySQL backend
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+// Base API client pointing to Express + MySQL backend (same-origin '/api' by default)
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const getAuthHeaders = () => {
   const headers = { 'Content-Type': 'application/json' };
@@ -18,7 +18,7 @@ const getAuthHeaders = () => {
 
 export const api = {
   async get(endpoint, params = {}) {
-    const url = new URL(`${API_BASE_URL}${endpoint}`);
+    const url = new URL(`${API_BASE_URL}${endpoint}`, window.location.origin);
     Object.keys(params).forEach((key) => {
       if (params[key] !== undefined && params[key] !== null) {
         url.searchParams.append(key, params[key]);
