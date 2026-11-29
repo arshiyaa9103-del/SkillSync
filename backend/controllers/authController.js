@@ -208,13 +208,19 @@ export const authController = {
     }
   },
 
-  // Get current user profile by ID
+  // Get current user profile by ID (strictly private to owner)
   async getMe(req, res) {
     try {
-      const id = req.params.id || req.user?.id;
+      const id = req.params.id || req.userId || req.user?.id;
       if (!id) {
         return res.status(400).json({ error: 'User ID is required' });
       }
+
+      // Prevent ID enumeration: cannot read another user's private profile
+      if (req.params.id && req.userId && req.params.id !== req.userId) {
+        return res.status(403).json({ error: "Access denied: You cannot view another user's private account profile." });
+      }
+
       const [rows] = await pool.query('SELECT * FROM STUDENT WHERE Stu_ID = ?', [id]);
       if (rows.length === 0) {
         return res.status(404).json({ error: 'User not found' });
@@ -253,10 +259,19 @@ export const authController = {
     }
   },
 
-  // Update profile
+  // Update profile (strictly owned by authenticated user)
   async updateProfile(req, res) {
     try {
-      const { id } = req.params;
+      const id = req.params.id || req.userId || req.user?.id;
+      if (!id) {
+        return res.status(400).json({ error: 'User ID is required' });
+      }
+
+      // Prevent cross-account modification: must own the profile
+      if (req.userId && id !== req.userId) {
+        return res.status(403).json({ error: 'Access denied: You can only update your own profile.' });
+      }
+
       const { name, role, department, bio, badge, socials } = req.body;
 
       const availability = badge?.includes('Busy') ? 'Busy' : 'Available';

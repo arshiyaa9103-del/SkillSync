@@ -213,14 +213,17 @@ export const teamController = {
         name,
         description,
         hackathon_id,
-        leader_id = 'aarav-demo',
         min_team_size = 3,
         max_team_size = 6,
         required_roles = [],
         required_skills = []
       } = req.body;
 
-      const effectiveLeaderId = req.user?.id || leader_id;
+      // Extract verified leader ID from JWT token
+      const effectiveLeaderId = req.userId || req.user?.id;
+      if (!effectiveLeaderId) {
+        return res.status(401).json({ error: 'Authentication required to create a team.' });
+      }
 
       if (!name) {
         return res.status(400).json({ error: 'Team name is required.' });
@@ -284,14 +287,36 @@ export const teamController = {
     }
   },
 
-  // Invite candidate or add member
+  // Invite candidate or add member (requires team membership / lead ownership)
   async inviteMember(req, res) {
     try {
       const { id: teamId } = req.params;
       const { candidateId, role = 'Member', customNote = '' } = req.body;
+      const currentUserId = req.userId || req.user?.id;
+
+      if (!currentUserId) {
+        return res.status(401).json({ error: 'Authentication required to invite members.' });
+      }
 
       if (!candidateId) {
         return res.status(400).json({ error: 'Candidate ID is required.' });
+      }
+
+      // Check team existence and verify caller is the leader or an active member
+      const [teamRows] = await pool.query('SELECT Created_By FROM TEAM WHERE Team_ID = ?', [teamId]);
+      if (teamRows.length === 0) {
+        return res.status(404).json({ error: 'Team not found.' });
+      }
+
+      const isLeader = teamRows[0].Created_By === currentUserId;
+      if (!isLeader) {
+        const [memberRows] = await pool.query(
+          "SELECT 1 FROM TEAM_MEMBERS WHERE Team_ID = ? AND Stu_ID = ? AND Membership_Status = 'Active'",
+          [teamId, currentUserId]
+        );
+        if (memberRows.length === 0) {
+          return res.status(403).json({ error: 'Access denied: Only team members can invite candidates.' });
+        }
       }
 
       await pool.query(
@@ -307,11 +332,21 @@ export const teamController = {
     }
   },
 
-  // Accept or decline invitation
+  // Accept or decline invitation (strictly owned by the invited student)
   async respondInvitation(req, res) {
     try {
       const { id: teamId, stuId } = req.params;
       const { action } = req.body; // 'accept' | 'decline'
+      const currentUserId = req.userId || req.user?.id;
+
+      if (!currentUserId) {
+        return res.status(401).json({ error: 'Authentication required to respond to invitations.' });
+      }
+
+      // Ownership check: only the invited candidate can accept or decline
+      if (currentUserId !== stuId) {
+        return res.status(403).json({ error: 'Access denied: You can only respond to your own invitations.' });
+      }
 
       if (action && (action.toLowerCase() === 'accept' || action === 'Accepted')) {
         await pool.query(
@@ -331,10 +366,13 @@ export const teamController = {
     }
   },
 
-  // Get invitations for a student
+  // Get invitations for a student (strictly private to owner)
   async getInvitations(req, res) {
     try {
-      const stuId = req.user?.id || req.query.stuId || 'aarav-demo';
+      const stuId = req.userId || req.user?.id;
+      if (!stuId) {
+        return res.status(401).json({ error: 'Authentication required to view invitations.' });
+      }
 
       // Received: invitations where stuId is invited
       const [received] = await pool.query(

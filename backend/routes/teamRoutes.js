@@ -1,14 +1,17 @@
 import express from 'express';
 import { teamController } from '../controllers/teamController.js';
-import { optionalAuth } from '../middleware/authMiddleware.js';
+import { protect, optionalAuth } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
+// Public / Semi-public read endpoints
 router.get('/', optionalAuth, teamController.getAllTeams);
-router.post('/', optionalAuth, teamController.createTeam);
-router.get('/invitations', optionalAuth, teamController.getInvitations);
 router.get('/:id', optionalAuth, teamController.getTeamById);
-router.post('/:id/invite', optionalAuth, teamController.inviteMember);
-router.post('/:id/members/:stuId/respond', optionalAuth, teamController.respondInvitation);
+
+// Strictly protected endpoints
+router.get('/invitations', protect, teamController.getInvitations);
+router.post('/', protect, teamController.createTeam);
+router.post('/:id/invite', protect, teamController.inviteMember);
+router.post('/:id/members/:stuId/respond', protect, teamController.respondInvitation);
 
 export default router;

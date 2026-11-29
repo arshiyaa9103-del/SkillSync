@@ -143,9 +143,14 @@ export const hackathonController = {
     }
   },
 
-  // Create new hackathon
+  // Create new hackathon (requires authentication)
   async createHackathon(req, res) {
     try {
+      const creatorId = req.userId || req.user?.id;
+      if (!creatorId) {
+        return res.status(401).json({ error: 'Authentication required to publish a hackathon challenge.' });
+      }
+
       const {
         title,
         tagline,
@@ -195,11 +200,15 @@ export const hackathonController = {
     }
   },
 
-  // Toggle bookmark saved hackathon
+  // Toggle bookmark saved hackathon (strictly authenticated user)
   async toggleSaveHackathon(req, res) {
     try {
       const { hackathonId } = req.params;
-      const stuId = req.user?.id || req.body.stuId || 'aarav-demo';
+      const stuId = req.userId || req.user?.id;
+
+      if (!stuId) {
+        return res.status(401).json({ error: 'Authentication required to save hackathons.' });
+      }
 
       const [existing] = await pool.query(
         'SELECT * FROM SAVED_HACKATHONS WHERE Stu_ID = ? AND Hack_ID = ?',
@@ -220,10 +229,14 @@ export const hackathonController = {
     }
   },
 
-  // Get saved hackathons
+  // Get saved hackathons (strictly authenticated user)
   async getSavedHackathons(req, res) {
     try {
-      const stuId = req.user?.id || req.query.stuId || 'aarav-demo';
+      const stuId = req.userId || req.user?.id;
+      if (!stuId) {
+        return res.status(401).json({ error: 'Authentication required to view saved hackathons.' });
+      }
+
       const [rows] = await pool.query('SELECT Hack_ID FROM SAVED_HACKATHONS WHERE Stu_ID = ?', [stuId]);
       return res.json(rows.map((r) => r.Hack_ID));
     } catch (err) {

@@ -1,10 +1,11 @@
 import express from 'express';
 import { chatController } from '../controllers/chatController.js';
-import { optionalAuth } from '../middleware/authMiddleware.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-router.get('/:teamId', optionalAuth, chatController.getMessages);
-router.post('/:teamId', optionalAuth, chatController.sendMessage);
+// Team chat is strictly restricted to authenticated team members
+router.get('/:teamId', protect, chatController.getMessages);
+router.post('/:teamId', protect, chatController.sendMessage);
 
 export default router;
