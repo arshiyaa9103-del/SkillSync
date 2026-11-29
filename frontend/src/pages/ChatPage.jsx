@@ -14,7 +14,7 @@ const ChatPage = () => {
   // Fetch messages from backend
   useEffect(() => {
     const fetchMessages = async () => {
-      const dbMsgs = await databaseService.getChatMessages(team.id || 'team-nova', currentUser.id || 'aarav-demo');
+      const dbMsgs = await databaseService.getChatMessages(team.id || 'team-nova', currentUser.id);
       if (dbMsgs && dbMsgs.length > 0) {
         setMessages(dbMsgs);
       } else {
@@ -73,7 +73,7 @@ const ChatPage = () => {
     setMessages((prev) => [...prev, newMsg]);
 
     // Persist to MySQL
-    await databaseService.sendChatMessage(team.id || 'team-nova', currentUser.id || 'aarav-demo', textToSend);
+    await databaseService.sendChatMessage(team.id || 'team-nova', currentUser.id, textToSend);
 
     addToast({
       type: 'info',

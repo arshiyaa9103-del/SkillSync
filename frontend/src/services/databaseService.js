@@ -144,8 +144,8 @@ export const databaseService = {
       description: description || `Building a project for ${hackathon_name || 'the hackathon'}.`,
       hackathon_id: hackathon_id || null,
       hackathon_name: hackathon_name || 'Open Challenge',
-      leader_id: leader_id || 'aarav-demo',
-      leader_name: leader_name || 'Aarav Mehta',
+      leader_id: leader_id || null,
+      leader_name: leader_name || 'Unknown',
       min_team_size: Number(min_team_size) || 3,
       max_team_size: Number(max_team_size) || 6,
       required_roles,
@@ -160,8 +160,8 @@ export const databaseService = {
     const newMemberRecord = {
       id: `mem-${Date.now().toString(36)}`,
       team_id: newTeamId,
-      user_id: leader_id || 'aarav-demo',
-      name: leader_name || 'Aarav Mehta',
+      user_id: leader_id || null,
+      name: leader_name || 'Unknown',
       avatar: leader_avatar || 'AM',
       role: leader_role || 'Team Lead',
       is_lead: true,
@@ -187,7 +187,7 @@ export const databaseService = {
   },
 
   // Save / Bookmark a hackathon
-  async saveHackathon(hackathonId, stuId = 'aarav-demo') {
+  async saveHackathon(hackathonId, stuId = null) {
     // 1. Try real MySQL backend
     const res = await api.post(`/hackathons/${hackathonId}/save`, { stuId });
     if (res.data && res.data.saved) {
@@ -208,7 +208,7 @@ export const databaseService = {
     }
   },
 
-  async getSavedHackathonIds(stuId = 'aarav-demo') {
+  async getSavedHackathonIds(stuId = null) {
     const res = await api.get('/hackathons/saved', { stuId });
     if (res.data && Array.isArray(res.data)) {
       return res.data;
@@ -247,7 +247,7 @@ export const databaseService = {
   },
 
   // Invitations
-  async getInvitations(stuId = 'aarav-demo') {
+  async getInvitations(stuId = null) {
     const res = await api.get('/teams/invitations', { stuId });
     if (res.data && (Array.isArray(res.data.received) || Array.isArray(res.data.sent))) {
       return res.data;

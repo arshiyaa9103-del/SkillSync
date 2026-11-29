@@ -96,11 +96,11 @@ export const AppProvider = ({ children }) => {
         if (dbCands && Array.isArray(dbCands) && dbCands.length > 0) {
           setCandidates(dbCands);
         }
-        const savedIds = await databaseService.getSavedHackathonIds(currentUser?.id || 'aarav-demo');
+        const savedIds = await databaseService.getSavedHackathonIds(authState.userId || currentUser?.id);
         if (savedIds && Array.isArray(savedIds)) {
           setSavedHackathons(savedIds);
         }
-        const dbInvites = await databaseService.getInvitations(currentUser?.id || 'aarav-demo');
+        const dbInvites = await databaseService.getInvitations(authState.userId || currentUser?.id);
         if (dbInvites && (Array.isArray(dbInvites.received) || Array.isArray(dbInvites.sent))) {
           setInvitations({
             received: dbInvites.received || [],
@@ -249,8 +249,8 @@ export const AppProvider = ({ children }) => {
   const createTeam = async (teamPayload) => {
     const payloadWithUser = {
       ...teamPayload,
-      leader_id: authState.userId || 'aarav-demo',
-      leader_name: currentUser.name || 'Aarav Mehta',
+      leader_id: authState.userId || currentUser.id,
+      leader_name: currentUser.name || 'Unknown',
       leader_avatar: currentUser.avatar || 'AM',
       leader_role: currentUser.role || 'Team Lead'
     };
@@ -279,7 +279,7 @@ export const AppProvider = ({ children }) => {
     if (!requireAuth(null, 'save hackathons', `/hackathons/${hackathonId}`)) {
       return;
     }
-    const res = await databaseService.saveHackathon(hackathonId, authState.userId || currentUser.id || 'aarav-demo');
+    const res = await databaseService.saveHackathon(hackathonId, authState.userId || currentUser.id);
     if (res && res.saved) {
       setSavedHackathons(res.saved);
       addToast({

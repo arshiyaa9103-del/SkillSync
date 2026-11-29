@@ -33,8 +33,8 @@ import ChatPage from './pages/ChatPage';
 function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
-      {/* Interactive Demo Presentation Helper Banner */}
-      <DemoBanner />
+      {/* Interactive Demo Presentation Helper Banner — uncomment to restore */}
+      {/* <DemoBanner /> */}
 
       {/* Global Navigation */}
       <Navbar />

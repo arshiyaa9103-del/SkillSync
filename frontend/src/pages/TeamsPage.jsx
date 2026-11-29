@@ -39,7 +39,7 @@ const TeamsPage = () => {
     hackathon_id: team.hackathonId || 'technova-2026',
     hackathon_name: team.hackathonName || 'TechNova Challenge 2026',
     leader_name: team.teamLead || 'Aarav Mehta',
-    leader_id: 'aarav-demo',
+    leader_id: authState.userId || currentUser.id || null,
     min_team_size: team.minMembers || 3,
     max_team_size: team.targetMembers || 6,
     member_count: team.members.length,
