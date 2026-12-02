@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import confetti from 'canvas-confetti';
 import {
   initialCurrentUser,
@@ -8,7 +8,7 @@ import {
   initialInvitations,
   initialNotifications
 } from '../data/mockData';
-import { authService, DEMO_CREDENTIALS } from '../services/authService';
+import { authService } from '../services/authService';
 import { databaseService } from '../services/databaseService';
 
 const AppContext = createContext();
@@ -38,6 +38,7 @@ export const AppProvider = ({ children }) => {
 
   // 2. DATABASE TEAMS STATE
   const [dbTeams, setDbTeams] = useState([]);
+  const [activeDbTeamDetail, setActiveDbTeamDetail] = useState(null);
   const [savedHackathons, setSavedHackathons] = useState(() => {
     try {
       const cached = localStorage.getItem('skillsync_saved_hackathons_v1');
@@ -47,7 +48,7 @@ export const AppProvider = ({ children }) => {
     }
   });
 
-  // Active focused team (defaults to Team Nova)
+  // Team Nova state (only active if logged-in user belongs to Team Nova)
   const [team, setTeam] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.TEAM);
     return saved ? JSON.parse(saved) : initialTeam;
@@ -69,7 +70,7 @@ export const AppProvider = ({ children }) => {
 
   const [invitations, setInvitations] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.INVITATIONS);
-    return saved ? JSON.parse(saved) : initialInvitations;
+    return saved ? JSON.parse(saved) : { received: [], sent: [] };
   });
 
   const [notifications, setNotifications] = useState(() => {
@@ -118,7 +119,11 @@ export const AppProvider = ({ children }) => {
               received: dbInvites.received || [],
               sent: dbInvites.sent || []
             });
+          } else {
+            setInvitations({ received: [], sent: [] });
           }
+        } else {
+          setInvitations(initialInvitations);
         }
       } catch (err) {
         console.warn('Initial live DB sync fallback:', err);
@@ -126,6 +131,112 @@ export const AppProvider = ({ children }) => {
     };
     loadDbData();
   }, [currentUser?.id, authState.isAuthenticated]);
+
+  // Determine the logged-in user's created teams & whether they belong to Team Nova
+  const currentUserId = authState?.userId || currentUser?.id;
+  const currentUserName = (currentUser?.name || '').trim().toLowerCase();
+
+  const myCreatedTeams = useMemo(() => {
+    if (!authState?.isAuthenticated) return [];
+    return dbTeams.filter(
+      (t) => t.id !== 'team-nova' && String(t.leader_id) === String(currentUserId)
+    );
+  }, [dbTeams, authState?.isAuthenticated, currentUserId]);
+
+  const isPartOfTeamNova = useMemo(() => {
+    if (!authState?.isAuthenticated || !team) return false;
+    return Boolean(
+      String(team.leaderId) === String(currentUserId) ||
+      (team.teamLead && team.teamLead.trim().toLowerCase() === currentUserName) ||
+      (Array.isArray(team.members) &&
+        team.members.some(
+          (m) =>
+            String(m.id) === String(currentUserId) ||
+            (m.name && m.name.trim().toLowerCase() === currentUserName)
+        ))
+    );
+  }, [authState?.isAuthenticated, team, currentUserId, currentUserName]);
+
+  const primaryDbTeamId = myCreatedTeams[0]?.id || null;
+
+  // Fetch full details (roster, skillMap, openPositions) for the user's primary DB team
+  useEffect(() => {
+    let isMounted = true;
+    if (primaryDbTeamId) {
+      databaseService
+        .getTeamById(primaryDbTeamId)
+        .then((res) => {
+          if (isMounted && res?.data) {
+            setActiveDbTeamDetail(res.data);
+          }
+        })
+        .catch(() => { });
+    } else {
+      setActiveDbTeamDetail(null);
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [primaryDbTeamId]);
+
+  // Active team for the currently logged-in user (null if they haven't created/joined a team)
+  const activeUserTeam = useMemo(() => {
+    if (!authState?.isAuthenticated) return null;
+
+    if (myCreatedTeams.length > 0) {
+      const src = activeDbTeamDetail || myCreatedTeams[0];
+      const leaderName = src.teamLead || src.leader_name || currentUser?.name || 'Team Lead';
+      const members =
+        Array.isArray(src.members) && src.members.length > 0
+          ? src.members
+          : [
+            {
+              id: currentUserId,
+              name: leaderName,
+              avatar: leaderName
+                .split(' ')
+                .map((n) => n[0])
+                .join('')
+                .substring(0, 2)
+                .toUpperCase(),
+              role: 'Team Lead',
+              isLead: true
+            }
+          ];
+
+      return {
+        ...src,
+        id: src.id,
+        name: src.name,
+        hackathonId: src.hackathonId || src.hackathon_id,
+        hackathonName: src.hackathonName || src.hackathon_name || 'Hackathon Challenge',
+        status: src.status || 'Building',
+        teamLead: leaderName,
+        members,
+        targetMembers: src.targetMembers || src.max_team_size || 6,
+        minMembers: src.minMembers || src.min_team_size || 3,
+        overallCoverage: src.overallCoverage || src.overall_coverage || 74,
+        criticalGaps: src.criticalGaps || src.critical_gaps || [],
+        skillMap:
+          Array.isArray(src.skillMap) && src.skillMap.length > 0
+            ? src.skillMap
+            : [
+              { name: 'Frontend', coverage: 40 },
+              { name: 'Backend', coverage: 30 },
+              { name: 'Research', coverage: 80 },
+              { name: 'Product', coverage: 80 },
+              { name: 'Data Science', coverage: 40 },
+              { name: 'UI/UX', coverage: 20 }
+            ]
+      };
+    }
+
+    if (isPartOfTeamNova) {
+      return team;
+    }
+
+    return null;
+  }, [authState?.isAuthenticated, myCreatedTeams, activeDbTeamDetail, isPartOfTeamNova, team, currentUser, currentUserId]);
 
   // Sync to localStorage
   useEffect(() => {
@@ -232,6 +343,8 @@ export const AppProvider = ({ children }) => {
       token: null
     });
     setCurrentUser(initialCurrentUser);
+    setActiveDbTeamDetail(null);
+    setInvitations({ received: [], sent: [] });
     addToast({
       type: 'info',
       title: 'Logged out',
@@ -321,18 +434,31 @@ export const AppProvider = ({ children }) => {
       return;
     }
 
+    // Ensure the logged-in user actually owns/belongs to a team before inviting
+    if (!activeUserTeam) {
+      addToast({
+        type: 'warning',
+        title: 'Create a Team First',
+        message: 'You need to create a team before sending invitations to teammates.'
+      });
+      setInviteModalCandidate(null);
+      setIsCreateTeamOpen(true);
+      return;
+    }
+
     const newSentId = `inv-sent-${Date.now()}`;
     const newSentInv = {
       id: newSentId,
+      teamId: activeUserTeam.id,
       candidateId: candidate.id,
       candidateName: candidate.name,
       candidateAvatar: candidate.avatar,
       candidateRole: candidate.role,
-      hackathonName: team.hackathonName || 'TechNova Challenge 2026',
+      hackathonName: activeUserTeam.hackathonName || 'Hackathon Challenge',
       role: candidate.role,
       date: 'Just now',
       status: 'Pending',
-      reason: customNote || `Filling the ${candidate.role} skill gap for ${team.name}`
+      reason: customNote || `Filling the ${candidate.role} skill gap for ${activeUserTeam.name}`
     };
 
     setInvitations((prev) => ({
@@ -340,17 +466,19 @@ export const AppProvider = ({ children }) => {
       sent: [newSentInv, ...prev.sent]
     }));
 
-    // Persist to MySQL database in background
-    if (team?.id && candidate?.id) {
-      databaseService.sendInvitation(team.id, candidate.id, candidate.role, customNote).catch((err) => {
-        console.warn('MySQL sendInvitation error:', err);
-      });
+    // Persist to MySQL database in background using the user's own team ID
+    if (activeUserTeam.id && candidate?.id) {
+      databaseService
+        .sendInvitation(activeUserTeam.id, candidate.id, candidate.role, customNote)
+        .catch((err) => {
+          console.warn('MySQL sendInvitation error:', err);
+        });
     }
 
     addToast({
       type: 'success',
       title: 'Invitation Sent',
-      message: `Invitation successfully sent to ${candidate.name}.`
+      message: `Invitation to join ${activeUserTeam.name} sent to ${candidate.name}.`
     });
 
     setInviteModalCandidate(null);
@@ -378,7 +506,7 @@ export const AppProvider = ({ children }) => {
         (invitation.role === 'UI/UX Designer' && c.id === 'cand-rohan')
     );
 
-    if (candidateToJoin) {
+    if (candidateToJoin && isPartOfTeamNova) {
       addCandidateToTeam(candidateToJoin);
     } else {
       addToast({
@@ -389,18 +517,23 @@ export const AppProvider = ({ children }) => {
     }
 
     // Persist to MySQL database in background
-    const targetTeamId = invitation.teamId || team?.id;
+    const targetTeamId = invitation.teamId || activeUserTeam?.id;
     const candidateId = candidateToJoin?.id || invitation.candidateId || currentUser?.id;
     if (targetTeamId && candidateId) {
-      databaseService.respondInvitation(targetTeamId, candidateId, 'accept').catch((err) => {
-        console.warn('MySQL respondInvitation error:', err);
-      });
+      databaseService
+        .respondInvitation(targetTeamId, candidateId, 'accept')
+        .then(() => {
+          refreshDbTeams();
+        })
+        .catch((err) => {
+          console.warn('MySQL respondInvitation error:', err);
+        });
     }
 
     setInvitations((prev) => ({
       received: prev.received.filter((i) => i.id !== invitation.id),
       sent: prev.sent.map((i) =>
-        (i.candidateId === invitation.candidateId || i.id === invitation.originalSentId)
+        i.candidateId === invitation.candidateId || i.id === invitation.originalSentId
           ? { ...i, status: 'Accepted' }
           : i
       )
@@ -566,6 +699,9 @@ export const AppProvider = ({ children }) => {
         setCurrentUser,
         team,
         setTeam,
+        activeUserTeam,
+        myCreatedTeams,
+        isPartOfTeamNova,
         dbTeams,
         refreshDbTeams,
         createTeam,
