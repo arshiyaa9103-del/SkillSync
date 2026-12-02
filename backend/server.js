@@ -1,4 +1,3 @@
-
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -103,9 +102,15 @@ app.use(cors((req, callback) => {
       normalizedOrigin
     );
 
+  // Allow all SkillSync Vercel production and preview deployment URLs
+  const isVercelDeployment =
+    /^https:\/\/skill-sync(-[a-z0-9-]+)?\.vercel\.app$/i.test(
+      normalizedOrigin
+    );
+
   const isAllowed = allowedOrigins.has(normalizedOrigin);
 
-  if (isSameOrigin || isLocalhost || isAllowed) {
+  if (isSameOrigin || isLocalhost || isVercelDeployment || isAllowed) {
     return callback(null, {
       origin: true,
       credentials: true
