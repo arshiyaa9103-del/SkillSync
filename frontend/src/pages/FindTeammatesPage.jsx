@@ -1,24 +1,23 @@
 import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import MatchCard from '../components/cards/MatchCard';
 import EmptyState from '../components/common/EmptyState';
 import Button from '../components/common/Button';
-import ProgressBar from '../components/common/ProgressBar';
 import {
   Search,
-  Filter,
   Users,
-  Sparkles,
   ArrowUpDown,
   X,
   AlertTriangle,
   SlidersHorizontal,
   RotateCcw,
-  CheckCircle2
+  CheckCircle2,
+  PlusCircle
 } from 'lucide-react';
 
 const FindTeammatesPage = () => {
-  const { team, candidates } = useApp();
+  const { authState, currentUser, activeUserTeam, candidates } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState('All');
@@ -28,24 +27,58 @@ const FindTeammatesPage = () => {
   const [sortBy, setSortBy] = useState('match'); // 'match' | 'experience' | 'recent'
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Extract unique roles and skills
+  const currentUserId = authState?.userId || currentUser?.id;
+  const currentUserName = (currentUser?.name || '').trim().toLowerCase();
+  const activeHackathonId = activeUserTeam?.hackathonId || activeUserTeam?.hackathon_id || null;
+
+  // Exclude self and candidates already committed to a team in the SAME hackathon
+  const eligibleCandidates = useMemo(() => {
+    return candidates.filter((cand) => {
+      // 1. Never show the logged-in user to themselves
+      if (authState?.isAuthenticated) {
+        if (String(cand.id) === String(currentUserId)) return false;
+        if (cand.name && cand.name.trim().toLowerCase() === currentUserName) return false;
+      }
+
+      // 2. If user has an active team for a hackathon, hide candidates already in a team for that SAME hackathon
+      //    (candidates in teams for DIFFERENT hackathons stay available)
+      if (activeHackathonId) {
+        const alreadyOnSameTeam = Array.isArray(activeUserTeam?.members) &&
+          activeUserTeam.members.some(
+            (m) =>
+              String(m.id) === String(cand.id) ||
+              (m.name && m.name.trim().toLowerCase() === (cand.name || '').trim().toLowerCase())
+          );
+        if (alreadyOnSameTeam) return false;
+
+        const inSameHackathon =
+          Array.isArray(cand.activeHackathonIds) &&
+          cand.activeHackathonIds.some((hId) => String(hId) === String(activeHackathonId));
+        if (inSameHackathon) return false;
+      }
+
+      return true;
+    });
+  }, [candidates, authState?.isAuthenticated, currentUserId, currentUserName, activeHackathonId, activeUserTeam]);
+
+  // Extract unique roles and skills from eligible candidates
   const availableRoles = useMemo(() => {
     const set = new Set();
-    candidates.forEach((c) => set.add(c.role));
+    eligibleCandidates.forEach((c) => set.add(c.role));
     return ['All', ...Array.from(set)];
-  }, [candidates]);
+  }, [eligibleCandidates]);
 
   const availableSkills = useMemo(() => {
     const set = new Set();
-    candidates.forEach((c) => c.skills.forEach((s) => set.add(s)));
+    eligibleCandidates.forEach((c) => c.skills.forEach((s) => set.add(s)));
     return ['All', ...Array.from(set)];
-  }, [candidates]);
+  }, [eligibleCandidates]);
 
   const availableYears = ['All', 'Year 2', 'Year 3', 'Year 4'];
 
   // Filter & sort candidates
   const filteredCandidates = useMemo(() => {
-    return candidates
+    return eligibleCandidates
       .filter((cand) => {
         // Role filter
         if (selectedRole !== 'All' && cand.role !== selectedRole) {
@@ -88,9 +121,9 @@ const FindTeammatesPage = () => {
         if (sortBy === 'experience') {
           return (b.experience.hackathons + b.experience.projects) - (a.experience.hackathons + a.experience.projects);
         }
-        return b.id.localeCompare(a.id);
+        return String(b.id).localeCompare(String(a.id));
       });
-  }, [candidates, selectedRole, selectedSkill, selectedYear, selectedAvailability, searchQuery, sortBy]);
+  }, [eligibleCandidates, selectedRole, selectedSkill, selectedYear, selectedAvailability, searchQuery, sortBy]);
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -102,6 +135,11 @@ const FindTeammatesPage = () => {
   };
 
   const hasActiveFilters = searchQuery !== '' || selectedRole !== 'All' || selectedSkill !== 'All' || selectedYear !== 'All' || selectedAvailability !== 'All';
+
+  const criticalGaps = activeUserTeam?.criticalGaps || [];
+  const overallCoverage = activeUserTeam?.overallCoverage || 0;
+  const membersCount = activeUserTeam?.members?.length || 0;
+  const targetMembers = activeUserTeam?.targetMembers || 6;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -115,72 +153,94 @@ const FindTeammatesPage = () => {
         </p>
       </div>
 
-      {/* TOP STATUS BANNER (Requirements 16) */}
-      <div className="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 rounded-2xl p-5 sm:p-6 text-white shadow-lg space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 items-center">
-          {/* Col 1: Current Team */}
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-cyan-300 uppercase tracking-wider block">
-              Current Team
-            </span>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl sm:text-2xl font-black text-white">{team.name}</h2>
-              <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full font-medium">
-                {team.members.length} / {team.targetMembers} Members
+      {/* TOP STATUS BANNER (Dynamic for user's own team or prompt to create one) */}
+      {activeUserTeam ? (
+        <div className="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 rounded-2xl p-5 sm:p-6 text-white shadow-lg space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 items-center">
+            {/* Col 1: Current Team */}
+            <div className="space-y-1">
+              <span className="text-[11px] font-bold text-cyan-300 uppercase tracking-wider block">
+                Current Team
               </span>
-            </div>
-            <p className="text-xs text-blue-200 truncate">{team.hackathonName}</p>
-          </div>
-
-          {/* Col 2: Current Skill Gaps */}
-          <div className="space-y-1 sm:border-x sm:border-blue-700/60 sm:px-6">
-            <span className="text-[11px] font-bold text-amber-300 uppercase tracking-wider block">
-              Current Skill Gaps
-            </span>
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {team.criticalGaps.length > 0 ? (
-                team.criticalGaps.map((gap, i) => (
-                  <span
-                    key={i}
-                    onClick={() => {
-                      setSelectedRole(gap === 'Data Science' ? 'Data Scientist' : gap === 'UI/UX' ? 'UI/UX Designer' : 'All');
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40 px-2.5 py-1 rounded-lg cursor-pointer hover:bg-amber-400/30 transition-colors"
-                    title="Click to filter candidates for this gap"
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                    {gap}
-                  </span>
-                ))
-              ) : (
-                <span className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 px-2.5 py-1 rounded-lg">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  All Core Gaps Filled!
+              <div className="flex items-center gap-2">
+                <h2 className="text-xl sm:text-2xl font-black text-white">{activeUserTeam.name}</h2>
+                <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full font-medium">
+                  {membersCount} / {targetMembers} Members
                 </span>
-              )}
+              </div>
+              <p className="text-xs text-blue-200 truncate">{activeUserTeam.hackathonName}</p>
             </div>
-          </div>
 
-          {/* Col 3: Team Coverage */}
-          <div className="space-y-1">
-            <div className="flex justify-between items-center text-xs">
-              <span className="font-bold text-cyan-300 uppercase tracking-wider">
-                Team Coverage
+            {/* Col 2: Current Skill Gaps */}
+            <div className="space-y-1 sm:border-x sm:border-blue-700/60 sm:px-6">
+              <span className="text-[11px] font-bold text-amber-300 uppercase tracking-wider block">
+                Current Skill Gaps
               </span>
-              <span className="text-lg font-black text-cyan-300">{team.overallCoverage}%</span>
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {criticalGaps.length > 0 ? (
+                  criticalGaps.map((gap, i) => (
+                    <span
+                      key={i}
+                      onClick={() => {
+                        setSelectedRole(gap === 'Data Science' ? 'Data Scientist' : gap === 'UI/UX' ? 'UI/UX Designer' : 'All');
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40 px-2.5 py-1 rounded-lg cursor-pointer hover:bg-amber-400/30 transition-colors"
+                      title="Click to filter candidates for this gap"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                      {gap}
+                    </span>
+                  ))
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 px-2.5 py-1 rounded-lg">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    All Core Gaps Filled!
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="w-full bg-blue-950/60 rounded-full h-3 overflow-hidden p-0.5 border border-blue-600/40">
-              <div
-                className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full transition-all duration-700 ease-out"
-                style={{ width: `${team.overallCoverage}%` }}
-              />
+
+            {/* Col 3: Team Coverage */}
+            <div className="space-y-1">
+              <div className="flex justify-between items-center text-xs">
+                <span className="font-bold text-cyan-300 uppercase tracking-wider">
+                  Team Coverage
+                </span>
+                <span className="text-lg font-black text-cyan-300">{overallCoverage}%</span>
+              </div>
+              <div className="w-full bg-blue-950/60 rounded-full h-3 overflow-hidden p-0.5 border border-blue-600/40">
+                <div
+                  className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full transition-all duration-700 ease-out"
+                  style={{ width: `${overallCoverage}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-blue-200">
+                {activeUserTeam.eligibilityStatus?.statusText ||
+                  `Needs ${Math.max(0, targetMembers - membersCount)} more members`}
+              </p>
             </div>
-            <p className="text-[11px] text-blue-200">
-              {team.eligibilityStatus.statusText}
-            </p>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 rounded-2xl p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold text-cyan-300 uppercase tracking-wider block">
+              No Active Team Yet
+            </span>
+            <h2 className="text-lg sm:text-xl font-black text-white">
+              Create your team first to start inviting teammates
+            </h2>
+            <p className="text-xs text-blue-200">
+              Browse available builders below, or spin up your squad now to unlock skill gap matching.
+            </p>
+          </div>
+          <Link to="/create-team" className="shrink-0">
+            <Button variant="primary" size="md" icon={PlusCircle}>
+              Create a Team
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Search & Filter Controls */}
       <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm space-y-4">

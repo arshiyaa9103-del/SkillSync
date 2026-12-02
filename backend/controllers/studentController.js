@@ -32,7 +32,7 @@ export const studentController = {
 
       const [students] = await pool.query(query, params);
 
-      // Fetch skills for each student
+      // Fetch skills and active hackathon commitments for each student
       const candidates = await Promise.all(
         students.map(async (s) => {
           const [skills] = await pool.query(
@@ -43,7 +43,16 @@ export const studentController = {
             [s.Stu_ID]
           );
 
+          const [activeHackRows] = await pool.query(
+            `SELECT DISTINCT t.Hack_ID
+             FROM TEAM t
+             LEFT JOIN TEAM_MEMBERS tm ON t.Team_ID = tm.Team_ID AND tm.Membership_Status = 'Active'
+             WHERE t.Created_By = ? OR tm.Stu_ID = ?`,
+            [s.Stu_ID, s.Stu_ID]
+          );
+
           const skillList = skills.map((sk) => sk.Skill_Name);
+          const activeHackathonIds = activeHackRows.map((r) => r.Hack_ID).filter(Boolean);
 
           // Calculate match score based on complementarity
           let matchScore = 70;
@@ -70,6 +79,7 @@ export const studentController = {
             availability: s.Availability_Status,
             bio: s.Bio || 'Passionate student technologist ready to build high-impact solutions.',
             skills: skillList,
+            activeHackathonIds,
             experience: {
               hackathons: Math.floor(Math.random() * 3) + 1,
               projects: Math.floor(Math.random() * 4) + 2
