@@ -23,6 +23,7 @@ import {
 
 const DashboardPage = () => {
   const {
+    authState,
     currentUser,
     team,
     candidates,
@@ -36,7 +37,17 @@ const DashboardPage = () => {
 
   // Top 3 recommended candidates for the dashboard
   const topRecommendations = candidates.slice(0, 3);
-  const pendingInvitesCount = invitations.sent.filter((i) => i.status === 'Pending').length + invitations.received.length;
+  const pendingInvitesCount =
+    invitations.sent.filter((i) => i.status === 'Pending').length + invitations.received.length;
+
+  // Filter database teams to only those created/led by the currently logged-in user
+  const currentUserId = authState?.userId || currentUser?.id;
+  const myCreatedTeams = dbTeams.filter(
+    (t) =>
+      t.id !== 'team-nova' &&
+      authState?.isAuthenticated &&
+      String(t.leader_id) === String(currentUserId)
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -97,10 +108,13 @@ const DashboardPage = () => {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-black text-[#0F172A]">
-              {team.members.length} <span className="text-lg text-[#64748B] font-medium">/ {team.targetMembers}</span>
+              {team.members.length}{' '}
+              <span className="text-lg text-[#64748B] font-medium">/ {team.targetMembers}</span>
             </span>
             <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-              {team.targetMembers - team.members.length > 0 ? `${team.targetMembers - team.members.length} Open` : 'Full'}
+              {team.targetMembers - team.members.length > 0
+                ? `${team.targetMembers - team.members.length} Open`
+                : 'Full'}
             </span>
           </div>
         </div>
@@ -116,12 +130,13 @@ const DashboardPage = () => {
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-[#2563EB]">
-              {team.overallCoverage}%
-            </span>
-            <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${
-              team.overallCoverage >= 85 ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-[#2563EB]'
-            }`}>
+            <span className="text-3xl font-black text-[#2563EB]">{team.overallCoverage}%</span>
+            <span
+              className={`text-xs font-semibold px-1.5 py-0.5 rounded ${team.overallCoverage >= 85
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-blue-50 text-[#2563EB]'
+                }`}
+            >
               {team.overallCoverage >= 85 ? 'High Readiness' : 'Building'}
             </span>
           </div>
@@ -138,9 +153,7 @@ const DashboardPage = () => {
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-[#0F172A]">
-              {pendingInvitesCount}
-            </span>
+            <span className="text-3xl font-black text-[#0F172A]">{pendingInvitesCount}</span>
             <Link to="/invitations" className="text-xs font-semibold text-[#2563EB] hover:underline">
               View All
             </Link>
@@ -159,12 +172,8 @@ const DashboardPage = () => {
                   TN
                 </div>
                 <div>
-                  <h2 className="text-xl font-black text-[#0F172A] tracking-tight">
-                    {team.name}
-                  </h2>
-                  <p className="text-xs text-[#2563EB] font-semibold">
-                    {team.hackathonName}
-                  </p>
+                  <h2 className="text-xl font-black text-[#0F172A] tracking-tight">{team.name}</h2>
+                  <p className="text-xs text-[#2563EB] font-semibold">{team.hackathonName}</p>
                 </div>
               </div>
             </div>
@@ -207,11 +216,12 @@ const DashboardPage = () => {
                     <Avatar name={member.name} initials={member.avatar} size="sm" />
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[#0F172A] truncate">
-                        {member.name} {member.isLead && <span className="text-[10px] text-blue-600 font-semibold">(Lead)</span>}
+                        {member.name}{' '}
+                        {member.isLead && (
+                          <span className="text-[10px] text-blue-600 font-semibold">(Lead)</span>
+                        )}
                       </p>
-                      <p className="text-[11px] text-[#2563EB] truncate font-medium">
-                        {member.role}
-                      </p>
+                      <p className="text-[11px] text-[#2563EB] truncate font-medium">{member.role}</p>
                     </div>
                   </div>
                 </div>
@@ -238,12 +248,8 @@ const DashboardPage = () => {
         <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-6">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div>
-              <h3 className="text-lg font-bold text-[#0F172A]">
-                Your team's skill map
-              </h3>
-              <p className="text-xs text-[#64748B]">
-                Live balance of tech stack coverage
-              </p>
+              <h3 className="text-lg font-bold text-[#0F172A]">Your team's skill map</h3>
+              <p className="text-xs text-[#64748B]">Live balance of tech stack coverage</p>
             </div>
             <div className="text-right">
               <span className="text-xs font-black text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
@@ -258,17 +264,25 @@ const DashboardPage = () => {
               <div key={idx} className="space-y-1">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-semibold text-[#0F172A]">{skill.name}</span>
-                  <span className={`font-bold ${
-                    skill.coverage >= 80 ? 'text-[#16A34A]' : skill.coverage >= 50 ? 'text-[#0891B2]' : 'text-[#EF4444]'
-                  }`}>
+                  <span
+                    className={`font-bold ${skill.coverage >= 80
+                        ? 'text-[#16A34A]'
+                        : skill.coverage >= 50
+                          ? 'text-[#0891B2]'
+                          : 'text-[#EF4444]'
+                      }`}
+                  >
                     {skill.coverage}%
                   </span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/40">
                   <div
-                    className={`h-full rounded-full transition-all duration-700 ease-out ${
-                      skill.coverage >= 80 ? 'bg-[#16A34A]' : skill.coverage >= 50 ? 'bg-[#06B6D4]' : 'bg-[#EF4444]'
-                    }`}
+                    className={`h-full rounded-full transition-all duration-700 ease-out ${skill.coverage >= 80
+                        ? 'bg-[#16A34A]'
+                        : skill.coverage >= 50
+                          ? 'bg-[#06B6D4]'
+                          : 'bg-[#EF4444]'
+                      }`}
                     style={{ width: `${skill.coverage}%` }}
                   />
                 </div>
@@ -281,7 +295,8 @@ const DashboardPage = () => {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
-                {team.criticalGaps.length} critical {team.criticalGaps.length === 1 ? 'gap' : 'gaps'} detected
+                {team.criticalGaps.length} critical{' '}
+                {team.criticalGaps.length === 1 ? 'gap' : 'gaps'} detected
               </span>
             </div>
 
@@ -305,7 +320,11 @@ const DashboardPage = () => {
 
             <div className="pt-2">
               <Link to="/find-teammates">
-                <Button variant="primary" size="sm" className="w-full bg-[#D97706] hover:bg-[#B45309]">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="w-full bg-[#D97706] hover:bg-[#B45309]"
+                >
                   Find people for these gaps
                 </Button>
               </Link>
@@ -314,18 +333,16 @@ const DashboardPage = () => {
         </div>
       </div>
 
-      {/* CREATED & MANAGED TEAMS (Persistent Database Records) */}
-      {dbTeams.filter((t) => t.id !== 'team-nova').length > 0 && (
+      {/* CREATED & MANAGED TEAMS (Only teams created/led by the logged-in user) */}
+      {myCreatedTeams.length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
               <h2 className="text-lg font-bold text-[#0F172A] flex items-center gap-2">
                 <Layers className="w-5 h-5 text-[#2563EB]" />
-                Your Additional Created Teams ({dbTeams.filter((t) => t.id !== 'team-nova').length})
+                Your Additional Created Teams ({myCreatedTeams.length})
               </h2>
-              <p className="text-xs text-[#64748B]">
-                Active teams saved in database storage
-              </p>
+              <p className="text-xs text-[#64748B]">Active teams created and led by you</p>
             </div>
             <Link to="/create-team">
               <Button variant="outline" size="sm" icon={UserPlus}>
@@ -335,39 +352,36 @@ const DashboardPage = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {dbTeams
-              .filter((t) => t.id !== 'team-nova')
-              .map((t) => (
-                <div
-                  key={t.id}
-                  className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-blue-300 transition-all flex flex-col justify-between space-y-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-[#0F172A]">{t.name}</h3>
-                      <StatusBadge status={t.status || 'Building'} />
-                    </div>
-                    <p className="text-xs text-[#2563EB] font-medium flex items-center gap-1">
-                      <Trophy className="w-3.5 h-3.5" />
-                      {t.hackathon_name}
-                    </p>
-                    <p className="text-xs text-[#64748B] line-clamp-2">
-                      {t.description}
-                    </p>
+            {myCreatedTeams.map((t) => (
+              <div
+                key={t.id}
+                className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-blue-300 transition-all flex flex-col justify-between space-y-3"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-[#0F172A]">{t.name}</h3>
+                    <StatusBadge status={t.status || 'Building'} />
                   </div>
-
-                  <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
-                    <span className="text-xs text-[#64748B]">
-                      {t.member_count || (t.members ? t.members.length : 1)} / {t.max_team_size || 6} Members
-                    </span>
-                    <Link to={`/teams/${t.id}`}>
-                      <Button variant="primary" size="sm">
-                        View Team
-                      </Button>
-                    </Link>
-                  </div>
+                  <p className="text-xs text-[#2563EB] font-medium flex items-center gap-1">
+                    <Trophy className="w-3.5 h-3.5" />
+                    {t.hackathon_name}
+                  </p>
+                  <p className="text-xs text-[#64748B] line-clamp-2">{t.description}</p>
                 </div>
-              ))}
+
+                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
+                  <span className="text-xs text-[#64748B]">
+                    {t.member_count || (t.members ? t.members.length : 1)} / {t.max_team_size || 6}{' '}
+                    Members
+                  </span>
+                  <Link to={`/teams/${t.id}`}>
+                    <Button variant="primary" size="sm">
+                      View Team
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

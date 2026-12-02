@@ -30,8 +30,10 @@ const TeamsPage = () => {
   const [activeTab, setActiveTab] = useState(filterParam === 'my-teams' ? 'my-teams' : 'all');
   const [statusFilter, setStatusFilter] = useState('all');
 
+  const currentUserId = authState?.userId || currentUser?.id;
+
   // Build combined list of teams
-  // 1. Team Nova is the base demo team
+  // 1. Team Nova is the base demo team (keep its actual leaderId instead of overriding with currentUser)
   const baseTeamNova = {
     id: team.id || 'team-nova',
     name: team.name || 'Team Nova',
@@ -39,7 +41,7 @@ const TeamsPage = () => {
     hackathon_id: team.hackathonId || 'technova-2026',
     hackathon_name: team.hackathonName || 'TechNova Challenge 2026',
     leader_name: team.teamLead || 'Aarav Mehta',
-    leader_id: authState.userId || currentUser.id || null,
+    leader_id: team.leaderId || null,
     min_team_size: team.minMembers || 3,
     max_team_size: team.targetMembers || 6,
     member_count: team.members.length,
@@ -54,6 +56,21 @@ const TeamsPage = () => {
   const otherTeams = dbTeams.filter((t) => t.id !== baseTeamNova.id);
   const allTeams = [baseTeamNova, ...otherTeams];
 
+  // Helper to check if current user created/leads or belongs to a team
+  const isUserTeam = (t) => {
+    if (!authState?.isAuthenticated) return false;
+    const isLead =
+      (t.leader_id != null && String(t.leader_id) === String(currentUserId)) ||
+      (t.leader_name && currentUser?.name && t.leader_name.toLowerCase() === currentUser.name.toLowerCase());
+    const isMember = (t.members || []).some(
+      (m) =>
+        (m.id != null && String(m.id) === String(currentUserId)) ||
+        (m.user_id != null && String(m.user_id) === String(currentUserId)) ||
+        (m.name && currentUser?.name && m.name.toLowerCase() === currentUser.name.toLowerCase())
+    );
+    return isLead || isMember;
+  };
+
   // Filtering
   const filteredTeams = allTeams.filter((t) => {
     // Search query
@@ -65,19 +82,7 @@ const TeamsPage = () => {
       (t.required_skills || []).some((s) => s.toLowerCase().includes(query));
 
     // Tab filter
-    let matchesTab = true;
-    if (activeTab === 'my-teams') {
-      const isLead =
-        t.leader_id === authState.userId ||
-        t.leader_name?.toLowerCase() === currentUser.name?.toLowerCase() ||
-        t.id === 'team-nova';
-      const isMember = (t.members || []).some(
-        (m) =>
-          m.user_id === authState.userId ||
-          m.name?.toLowerCase() === currentUser.name?.toLowerCase()
-      );
-      matchesTab = isLead || isMember;
-    }
+    const matchesTab = activeTab === 'my-teams' ? isUserTeam(t) : true;
 
     // Status filter
     let matchesStatus = true;
@@ -133,21 +138,19 @@ const TeamsPage = () => {
           <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
             <button
               onClick={() => setActiveTab('all')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'all'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${activeTab === 'all'
                   ? 'bg-white text-[#2563EB] shadow-xs'
                   : 'text-[#64748B] hover:text-[#0F172A]'
-              }`}
+                }`}
             >
               All Teams ({allTeams.length})
             </button>
             <button
               onClick={() => setActiveTab('my-teams')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'my-teams'
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${activeTab === 'my-teams'
                   ? 'bg-white text-[#2563EB] shadow-xs'
                   : 'text-[#64748B] hover:text-[#0F172A]'
-              }`}
+                }`}
             >
               My Teams
             </button>
@@ -181,7 +184,6 @@ const TeamsPage = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredTeams.map((t) => {
-            const isBaseNova = t.id === 'team-nova';
             const memberCount = t.member_count || (t.members ? t.members.length : 1);
             const targetMembers = t.max_team_size || 6;
             const coverage = t.overall_coverage || 65;
