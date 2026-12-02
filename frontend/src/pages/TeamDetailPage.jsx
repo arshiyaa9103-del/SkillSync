@@ -10,17 +10,12 @@ import EmptyState from '../components/common/EmptyState';
 import {
   Users,
   Trophy,
-  Shield,
   Layers,
   UserPlus,
-  AlertTriangle,
   CheckCircle2,
   Sparkles,
-  ArrowRight,
-  TrendingUp,
   LayoutGrid,
-  ChevronRight,
-  ArrowLeft
+  ChevronRight
 } from 'lucide-react';
 
 const TeamDetailPage = () => {
@@ -35,24 +30,30 @@ const TeamDetailPage = () => {
 
   useEffect(() => {
     if (!isTeamNova && id) {
-      // Look up in dbTeams or databaseService
+      // Seed with summary from context for instant render if available
       const foundInContext = dbTeams.find((t) => t.id === id);
       if (foundInContext) {
-        setCustomTeam(foundInContext);
+        setCustomTeam((prev) => prev || foundInContext);
       } else {
         setLoading(true);
-        databaseService.getTeamById(id).then((res) => {
-          if (res.data) {
+      }
+
+      // Always fetch full team details (members roster, open positions, coverage) from backend
+      databaseService
+        .getTeamById(id)
+        .then((res) => {
+          if (res?.data) {
             setCustomTeam(res.data);
           }
+        })
+        .finally(() => {
           setLoading(false);
         });
-      }
     }
   }, [id, isTeamNova, dbTeams]);
 
-  // If loading
-  if (loading) {
+  // If loading and we don't even have summary data yet
+  if (loading && !customTeam) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center text-sm text-[#64748B]">
         Loading team details...
@@ -377,26 +378,24 @@ const TeamDetailPage = () => {
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-[#0F172A]">{skill.name}</span>
                     <span
-                      className={`font-black ${
-                        skill.coverage >= 80
+                      className={`font-black ${skill.coverage >= 80
                           ? 'text-[#16A34A]'
                           : skill.coverage >= 50
-                          ? 'text-[#0891B2]'
-                          : 'text-[#EF4444]'
-                      }`}
+                            ? 'text-[#0891B2]'
+                            : 'text-[#EF4444]'
+                        }`}
                     >
                       {skill.coverage}%
                     </span>
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200/40 p-0.5">
                     <div
-                      className={`h-full rounded-full transition-all duration-700 ease-out ${
-                        skill.coverage >= 80
+                      className={`h-full rounded-full transition-all duration-700 ease-out ${skill.coverage >= 80
                           ? 'bg-[#16A34A]'
                           : skill.coverage >= 50
-                          ? 'bg-[#06B6D4]'
-                          : 'bg-[#EF4444]'
-                      }`}
+                            ? 'bg-[#06B6D4]'
+                            : 'bg-[#EF4444]'
+                        }`}
                       style={{ width: `${skill.coverage}%` }}
                     />
                   </div>
@@ -447,10 +446,41 @@ const TeamDetailPage = () => {
 
   // Display Custom / Newly Created Team
   const team = customTeam;
-  const members = team.members || [];
-  const requiredRoles = team.required_roles || [];
-  const requiredSkills = team.required_skills || [];
-  const coverage = team.overall_coverage || 60;
+  const leaderName = team.teamLead || team.leader_name || 'Team Lead';
+  const hackathonId = team.hackathonId || team.hackathon_id;
+  const hackathonName = team.hackathonName || team.hackathon_name || 'Hackathon Challenge';
+  const minMembers = team.minMembers || team.min_team_size || 3;
+  const maxMembers = team.targetMembers || team.max_team_size || 6;
+  const coverage = team.overallCoverage || team.overall_coverage || 74;
+
+  // Normalize members list and guarantee the leader is included if roster hasn't loaded yet
+  const rawMembers = Array.isArray(team.members) ? team.members : [];
+  const members =
+    rawMembers.length > 0
+      ? rawMembers
+      : [
+        {
+          id: team.leaderId || team.leader_id || 'leader',
+          name: leaderName,
+          avatar: leaderName
+            .split(' ')
+            .map((n) => n[0])
+            .join('')
+            .substring(0, 2)
+            .toUpperCase(),
+          role: 'Team Lead',
+          isLead: true
+        }
+      ];
+
+  const openPositions = Array.isArray(team.openPositions)
+    ? team.openPositions
+    : (team.required_roles || []).map((role) => ({
+      role,
+      reason: 'Required role to complete team composition'
+    }));
+
+  const requiredSkills = team.required_skills || team.criticalGaps || [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -482,10 +512,10 @@ const TeamDetailPage = () => {
               </div>
               <p className="text-sm font-semibold text-[#2563EB] flex items-center gap-1.5">
                 <Trophy className="w-4 h-4 text-[#2563EB]" />
-                {team.hackathon_name || 'Hackathon Challenge'}
+                {hackathonName}
               </p>
               <p className="text-xs text-[#64748B]">
-                Team Leader: <strong className="text-[#0F172A]">{team.leader_name}</strong> · Target: <strong>{team.max_team_size || 6} Members</strong> (Min {team.min_team_size || 3})
+                Team Leader: <strong className="text-[#0F172A]">{leaderName}</strong> · Target: <strong>{maxMembers} Members</strong> (Min {minMembers})
               </p>
             </div>
           </div>
@@ -496,8 +526,8 @@ const TeamDetailPage = () => {
                 Find Teammates
               </Button>
             </Link>
-            {team.hackathon_id && (
-              <Link to={`/hackathons/${team.hackathon_id}`}>
+            {hackathonId && (
+              <Link to={`/hackathons/${hackathonId}`}>
                 <Button variant="outline" size="md">
                   View Hackathon
                 </Button>
@@ -514,7 +544,7 @@ const TeamDetailPage = () => {
             </span>
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-black text-[#0F172A]">
-                {members.length} / {team.max_team_size || 6}
+                {members.length} / {maxMembers}
               </span>
               <span className="text-xs text-[#64748B]">Members</span>
             </div>
@@ -540,7 +570,7 @@ const TeamDetailPage = () => {
             </span>
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-black text-amber-900">
-                {requiredRoles.length}
+                {openPositions.length}
               </span>
               <span className="text-xs text-amber-700 font-semibold">
                 Open
@@ -566,23 +596,39 @@ const TeamDetailPage = () => {
             <div className="space-y-3">
               {members.map((m, i) => (
                 <div
-                  key={i}
-                  className="p-4 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3 shadow-xs"
+                  key={m.id || i}
+                  className="p-4 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
                 >
                   <div className="flex items-center gap-3">
                     <Avatar name={m.name} initials={m.avatar || 'M'} size="md" />
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-bold text-[#0F172A]">{m.name}</h3>
-                        {m.is_lead && (
+                        {(m.isLead || m.is_lead) && (
                           <span className="text-[10px] font-bold text-white bg-[#2563EB] px-2 py-0.5 rounded-full">
                             Team Lead
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-[#2563EB] font-semibold">{m.role || 'Member'}</p>
+                      {m.department && (
+                        <p className="text-[11px] text-[#64748B]">{m.department}</p>
+                      )}
                     </div>
                   </div>
+
+                  {Array.isArray(m.skills) && m.skills.length > 0 && (
+                    <div className="flex flex-wrap gap-1 sm:justify-end">
+                      {m.skills.map((s, idx) => (
+                        <span
+                          key={idx}
+                          className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-[#475569]"
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -593,28 +639,40 @@ const TeamDetailPage = () => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h2 className="text-lg font-bold text-[#0F172A] flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-500" />
-                Open Positions Needed ({requiredRoles.length})
+                Open Positions Needed ({openPositions.length})
               </h2>
             </div>
 
-            <div className="space-y-3">
-              {requiredRoles.map((role, i) => (
-                <div
-                  key={i}
-                  className="p-4 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 flex items-center justify-between gap-3"
-                >
-                  <div>
-                    <span className="text-sm font-bold text-[#0F172A]">{role}</span>
-                    <p className="text-xs text-[#64748B]">Required role to complete team composition</p>
-                  </div>
-                  <Link to="/find-teammates">
-                    <Button variant="outline" size="sm" className="bg-white">
-                      Match Candidates
-                    </Button>
-                  </Link>
-                </div>
-              ))}
-            </div>
+            {openPositions.length > 0 ? (
+              <div className="space-y-3">
+                {openPositions.map((pos, i) => {
+                  const roleTitle = typeof pos === 'string' ? pos : pos.role;
+                  const roleReason =
+                    typeof pos === 'string'
+                      ? 'Required role to complete team composition'
+                      : pos.reason || 'Required role to complete team composition';
+
+                  return (
+                    <div
+                      key={i}
+                      className="p-4 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 flex items-center justify-between gap-3"
+                    >
+                      <div>
+                        <span className="text-sm font-bold text-[#0F172A]">{roleTitle}</span>
+                        <p className="text-xs text-[#64748B]">{roleReason}</p>
+                      </div>
+                      <Link to="/find-teammates">
+                        <Button variant="outline" size="sm" className="bg-white">
+                          Match Candidates
+                        </Button>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-[#64748B]">No open positions listed yet.</p>
+            )}
           </div>
         </div>
 

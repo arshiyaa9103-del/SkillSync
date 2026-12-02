@@ -43,7 +43,7 @@ export const teamController = {
             leader_name: t.leader_name,
             min_team_size: t.Min_Team_Size,
             max_team_size: t.Max_Team_Size,
-            member_count: Number(t.member_count) || 1,
+            member_count: Math.max(1, Number(t.member_count) || 1),
             required_skills,
             critical_gaps,
             overall_coverage: t.member_count >= 5 ? 98 : t.member_count >= 4 ? 86 : 74
@@ -116,6 +116,41 @@ export const teamController = {
           };
         })
       );
+
+      // GUARANTEE: Ensure the team creator/leader is ALWAYS listed as an active member
+      const hasLeader = membersWithSkills.some(
+        (m) => String(m.id) === String(team.Created_By)
+      );
+
+      if (!hasLeader) {
+        const [leaderRows] = await pool.query(
+          `SELECT Stu_ID AS id, Stu_Name AS name, Avatar AS avatar, Department AS department, Year AS year
+           FROM STUDENT WHERE Stu_ID = ?`,
+          [team.Created_By]
+        );
+
+        if (leaderRows.length > 0) {
+          const leader = leaderRows[0];
+          const [leaderSkills] = await pool.query(
+            `SELECT sd.Skill_Name
+             FROM STUDENT_SKILLS ss
+             JOIN SKILLS_DICTIONARY sd ON ss.Skill_ID = sd.Skill_ID
+             WHERE ss.Stu_ID = ?`,
+            [leader.id]
+          );
+
+          membersWithSkills.unshift({
+            id: leader.id,
+            name: leader.name,
+            avatar: leader.avatar || leader.name.slice(0, 2).toUpperCase(),
+            role: 'Team Lead',
+            Membership_Status: 'Active',
+            isLead: true,
+            department: `${leader.department || 'Engineering'} · ${leader.year || 'Student'}`,
+            skills: leaderSkills.map((s) => s.Skill_Name)
+          });
+        }
+      }
 
       // Fetch team requirements / open gaps
       const [reqs] = await pool.query(
@@ -411,38 +446,3 @@ export const teamController = {
          JOIN STUDENT s ON tm.Stu_ID = s.Stu_ID
          WHERE t.Created_By = ? AND tm.Membership_Status IN ('Invited', 'Pending')`,
         [stuId]
-      );
-
-      return res.json({
-        received: received.map((r) => ({
-          id: `inv-${r.teamId}`,
-          teamName: r.teamName,
-          hackathonName: r.hackathonName,
-          invitedBy: r.invitedBy,
-          invitedByAvatar: r.invitedByAvatar || 'TS',
-          role: r.role,
-          date: new Date(r.date).toLocaleDateString(),
-          status: 'Pending',
-          teamId: r.teamId,
-          message: r.message || `You have been invited to join ${r.teamName} as ${r.role}!`
-        })),
-        sent: sent.map((s) => ({
-          id: `inv-sent-${s.teamId}-${s.candidateId}`,
-          teamId: s.teamId,
-          candidateId: s.candidateId,
-          candidateName: s.candidateName,
-          candidateAvatar: s.candidateAvatar || 'CD',
-          candidateRole: s.candidateRole,
-          hackathonName: s.hackathonName,
-          role: s.role,
-          date: new Date(s.date).toLocaleDateString(),
-          status: s.status === 'Invited' ? 'Pending' : s.status,
-          reason: s.reason || 'Team skill requirement'
-        }))
-      });
-    } catch (err) {
-      console.error('getInvitations error:', err);
-      return res.status(500).json({ error: err.message });
-    }
-  }
-};
