@@ -446,3 +446,38 @@ export const teamController = {
          JOIN STUDENT s ON tm.Stu_ID = s.Stu_ID
          WHERE t.Created_By = ? AND tm.Membership_Status IN ('Invited', 'Pending')`,
         [stuId]
+      );
+
+      return res.json({
+        received: received.map((r) => ({
+          id: `inv-${r.teamId}`,
+          teamName: r.teamName,
+          hackathonName: r.hackathonName,
+          invitedBy: r.invitedBy,
+          invitedByAvatar: r.invitedByAvatar || 'TS',
+          role: r.role,
+          date: new Date(r.date).toLocaleDateString(),
+          status: 'Pending',
+          teamId: r.teamId,
+          message: r.message || `You have been invited to join ${r.teamName} as ${r.role}!`
+        })),
+        sent: sent.map((s) => ({
+          id: `inv-sent-${s.teamId}-${s.candidateId}`,
+          teamId: s.teamId,
+          candidateId: s.candidateId,
+          candidateName: s.candidateName,
+          candidateAvatar: s.candidateAvatar || 'CD',
+          candidateRole: s.candidateRole,
+          hackathonName: s.hackathonName,
+          role: s.role,
+          date: new Date(s.date).toLocaleDateString(),
+          status: s.status === 'Invited' ? 'Pending' : s.status,
+          reason: s.reason || 'Team skill requirement'
+        }))
+      });
+    } catch (err) {
+      console.error('getInvitations error:', err);
+      return res.status(500).json({ error: err.message });
+    }
+  }
+};
